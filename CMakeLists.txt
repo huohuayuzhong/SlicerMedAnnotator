@@ -12,5 +12,8 @@ set(EXTENSION_DEPENDS "NA")
 find_package(Slicer REQUIRED)
 include(${Slicer_USE_FILE})
 add_subdirectory(MedAnnotator)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE.txt"
+  DESTINATION "${Slicer_INSTALL_QTSCRIPTEDMODULES_LIB_DIR}/Resources/MedAnnotator"
+  COMPONENT RuntimeLibraries)
 include(${Slicer_EXTENSION_GENERATE_CONFIG})
 include(${Slicer_EXTENSION_CPACK})

@@ -28,6 +28,10 @@ def check(log):
         names = archive.namelist()
         if len([n for n in names if n.endswith(".s4ext")]) != 1 or archive.testzip():
             raise ValueError("Invalid extension archive")
+        licenses = [n for n in names if n.endswith("/Resources/MedAnnotator/LICENSE.txt")]
+        source_license = (Path(__file__).resolve().parents[1] / "LICENSE.txt").read_text(encoding="utf-8")
+        if len(licenses) != 1 or archive.read(licenses[0]).decode("utf-8").splitlines() != source_license.splitlines():
+            raise ValueError("The extension must include its Apache 2.0 license")
         for name in names:
             if "\\" in name or ":" in name or name.startswith("/") or ".." in name.split("/"):
                 raise ValueError("Unsafe entry")
