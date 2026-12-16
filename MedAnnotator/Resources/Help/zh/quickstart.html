@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file:; img-src 'self' file:; script-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>快速上手 · MedAnnotator</title>
+<link rel="stylesheet" href="../guide.css">
+<script src="../guide.js" defer></script>
+</head>
+<body id="top">
+<header><div><a class="brand" href="quickstart.html"><img src="../../Icons/MedAnnotator.png" width="32" height="32" alt=""> MedAnnotator</a>
+<nav><a href="quickstart.html" aria-current="page">快速上手</a> <a href="reference.html">完整功能列表</a> <a href="format.html">标注包解析</a></nav>
+<a id="language" href="../en/quickstart.html" lang="en">English</a></div></header>
+<div class="layout"><aside>
+<div class="tools" hidden><input type="search" id="filter" placeholder="筛选本页章节" aria-label="筛选本页章节">
+<button type="button" id="print">打印</button></div>
+<nav id="contents"><a href="#mr">01 · 给一组 MR 影像做全图分类</a><a href="#box">02 · 在 CT 上画两个框，分别填写属性</a><a href="#drbox">03 · 在单帧 DR 上画二维框</a><a href="#mask">04 · 在 CT 框内分割目标</a><a href="#points">05 · 标六个关键点，再从草稿补一个漏标点</a><a href="#axes">06 · 分实例标长短轴，再加一条自由线</a><a href="#own">换成自己的影像</a></nav>
+<p id="empty" hidden role="status">没有匹配的章节</p>
+</aside>
+<main><h1>六类标注任务快速上手</h1>
+<p>第一次使用时打开 <strong>MedAnnotator → 练习</strong>，按编号选择任务。点 <strong>开始练习</strong> 自己动手，点 <strong>查看示例</strong> 打开已完成的结果，点 <strong>操作步骤</strong> 直接跳到对应小节。练习图像全由程序生成，示例数值只用于熟悉操作。</p>
+<p>请将原影像与 <strong>.medanno.zip</strong> 标注包配对保管。中途可 <strong>存草稿</strong>。点 <strong>质检</strong> 查看缺项，字段未填时点 <strong>定位缺项</strong>，关键点未标时点 <strong>开始补标</strong>。质检通过后再 <strong>完成导出</strong>。清空场景或关闭 Slicer 前请先保存。</p>
+<section id="mr"><h2>01 · 给一组 MR 影像做全图分类</h2>
+<ol>
+<li>启动 <strong>MR 全图分类</strong>，打开 <strong>全图</strong> 页。这里填写的是当前整组影像的属性。</li>
+<li>将 <strong>全图结论</strong> 设为 <strong>不确定</strong>，<strong>序列</strong> 选 <strong>T2WI</strong>，<strong>部位</strong> 选 <strong>头颈</strong>，<strong>图像质量</strong> 选 <strong>可用</strong>。<strong>备注</strong> 可留空，填写时请避开身份信息。</li>
+<li>点 <strong>质检 → 完成导出</strong>，选一个新文件名保存。在当前影像上点 <strong>读标注</strong>，选择刚才保存的包。</li>
+</ol>
+<p><strong>核对结果</strong>　全图各字段恢复，实例数为零。只做全图分类时可以不画框。<a href="../../Examples/MR.medanno.zip">示例标注包</a> · <a href="../../Examples/MR.nrrd">配套合成影像</a></p>
+<p><img src="mr.png" alt="MR 全图分类的选项与影像" /></p>
+</section><section id="box"><h2>02 · 在 CT 上画两个框，分别填写属性</h2>
+<ol>
+<li>启动 <strong>CT 病灶与属性</strong>，点 <strong>肺</strong> 调窗，在中间层附近找到两处亮点。先到 <strong>全图</strong> 页选择 <strong>可见目标</strong>。</li>
+<li>到 <strong>实例</strong> 页，将 <strong>新建</strong> 类别设为 <strong>肺结节</strong>，<strong>厚度</strong> 设为 <strong>20 mm</strong>，点 <strong>画三维框</strong>，在较大的亮点外拖出矩形。初始厚度按整层取值，换到另外两个切面核对上下边界。</li>
+<li>选中 <strong>#01</strong>，将 <strong>肺叶</strong> 和 <strong>密度</strong> 都设为 <strong>无法判定</strong>。拖角点缩放，拖框内平移。切片窗右下角的 <strong>定位</strong> 跳到框中心，<strong>控件</strong> 切换能否拖动，<strong>联动</strong> 让另外两个切面在拖动时跟随鼠标。</li>
+<li>将 <strong>新建</strong> 类别改为 <strong>肿块</strong>，点 <strong>画二维框</strong> 圈住另一个亮点。给 <strong>#02</strong> 选择 <strong>肺叶</strong>，再写一句备注。切回 <strong>#01</strong>，确认两者的属性互不影响。</li>
+<li>点 <strong>质检 → 完成导出</strong>。若要修改已有框，在列表选中它，点 <strong>调框</strong> 即可。</li>
+</ol>
+<p><strong>核对结果</strong>　列表中有一个三维框和一个单层框。只有肺结节要求填写密度。<a href="../../Examples/CTBoxes.medanno.zip">示例标注包</a></p>
+<p><img src="box.png" alt="CT 检测框、实例属性和三视图联动控件" /></p>
+</section><section id="drbox"><h2>03 · 在单帧 DR 上画二维框</h2>
+<ol>
+<li>启动 <strong>DR 单帧检测</strong>，点 <strong>单窗 → 适配</strong> 查看完整影像。</li>
+<li>在 <strong>全图</strong> 页选择 <strong>可见目标</strong> 和 <strong>四肢</strong>。到 <strong>实例</strong> 页，将新建类别设为 <strong>解剖结构</strong>，点 <strong>画二维框</strong>。</li>
+<li>框住膝部的圆形标记。拖角点或点 <strong>调框</strong> 微调范围，按需选 <strong>侧别</strong>。点 <strong>质检 → 完成导出</strong>。</li>
+</ol>
+<p><strong>核对结果</strong>　检测框只占一帧，文件中 K 轴的起点为 0，排他上界为 1。<a href="../../Examples/DRBox.medanno.zip">示例标注包</a></p>
+<p><img src="drbox.png" alt="单帧合成平片上的二维检测框" /></p>
+</section><section id="mask"><h2>04 · 在 CT 框内分割目标</h2>
+<ol>
+<li>启动 <strong>CT 框内分割</strong>。练习已经备好两个框，选 <strong>#01 → 定位 → 编辑分割</strong>。</li>
+<li>点 <strong>框内阈值</strong>。本练习的下限填 <strong>0</strong>、上限填 <strong>240</strong>。点 <strong>直接应用</strong>，或点 <strong>点选种子</strong> 后在框内亮点中心单击。执行后会替换当前实例的整份掩膜。</li>
+<li>滚动鼠标查看相邻层。用 <strong>画笔</strong> 补齐、<strong>橡皮</strong> 擦除，试用 <strong>撤销分割</strong> 和 <strong>重做</strong>，然后点 <strong>结束工具</strong>。点 <strong>体积</strong> 查看数值，需要时再开 <strong>三维预览</strong>。</li>
+<li>只有想用分割的外接框替换原框时，才点 <strong>按分割生成框</strong>。最后质检并导出。</li>
+</ol>
+<p><strong>核对结果</strong>　只有 #01 带分割，#02 仍然只有框。如果电脑操作变慢，可以关闭三维预览。<a href="../../Examples/CT.medanno.zip">示例标注包</a></p>
+<p><img src="mask.png" alt="框内分割的三视图与按需开启的三维预览" /></p>
+</section><section id="points"><h2>05 · 标六个关键点，再从草稿补一个漏标点</h2>
+<ol>
+<li>启动 <strong>DR 关键点与补标</strong>，点 <strong>单窗 → 适配</strong>。到 <strong>点与线</strong> 页点 <strong>连续补标</strong>，按高亮名称依次点击对应圆心。每条线的两端都标好后会自动连线。</li>
+<li>保存当前练习。再到 <strong>练习</strong> 中选第 05 项，点 <strong>从 5/6 继续</strong>。点 <strong>质检</strong>，弹窗会提示缺少 <strong>右踝中心</strong>。点 <strong>开始补标</strong>。</li>
+<li>在缺失的圆心处单击。若中途取消了放点，可再点 <strong>连续补标</strong>。点放偏了可以拖动或选 <strong>重新标点</strong>。核对 <strong>6/6</strong> 后导出。</li>
+</ol>
+<p><strong>核对结果</strong>　草稿有一处漏标，补齐后两条连线均完整。<a href="../../Examples/DRDraft.medanno.zip">缺一点的草稿</a> · <a href="../../Examples/DR.medanno.zip">完整示例</a></p>
+<p><img src="points.png" alt="六个关键点与双下肢自动连线" /></p>
+</section><section id="axes"><h2>06 · 分实例标长短轴，再加一条自由线</h2>
+<ol>
+<li>启动 <strong>长短轴与自由线</strong>，在 <strong>全图</strong> 页选择 <strong>可见目标</strong>，再到 <strong>实例</strong> 页，分别给两个亮点各画一个 <strong>病灶</strong> 框。</li>
+<li>到 <strong>点与线</strong> 页，在上方的范围列表选择 <strong>#01</strong>。点 <strong>连续补标</strong>，依次放置长轴起点、长轴终点、短轴起点、短轴终点。切换至 <strong>#02</strong> 再标四个点。</li>
+<li>在 <strong>自由骨架线</strong> 区域按需填写名称。点 <strong>开始连线</strong> 后依次点击至少两个不同位置，右键结束。两次点击之间可以滚动切层，按退格键可移除刚加的顶点。</li>
+<li>分别选中两个实例核对，再导出。自由线属于整张影像，每组长短轴属于各自的实例。</li>
+</ol>
+<p><strong>核对结果</strong>　每个实例各显示 <strong>4/4</strong>。示例有两组长短轴和一条含三个顶点的自由线。<a href="../../Examples/Axes.medanno.zip">示例标注包</a></p>
+<p><img src="axes.png" alt="每个实例有自己的四个点，另可添加全图自由线" /></p>
+</section><section id="own"><h2>换成自己的影像</h2>
+<p>先保存练习。点 <strong>打开</strong> 载入灰度文件，或点 <strong>DICOM</strong> 导入并加载一个序列。核对当前影像与模板。要改字段，点 <strong>模板 → 编辑模板…</strong>，再用 <strong>另存 JSON</strong> 分享模板。续标时先打开配对影像，再点 <strong>读标注</strong>。若创建过校正副本，请单独保存并重新打开该副本。</p>
+<p>更多操作见<a href="reference.html">完整功能列表</a>，对接算法请看<a href="format.html">标注包解析</a>。</p>
+</section>
+<footer><a href="#top">回到页首</a><span>huangyechong@sensecare.com</span></footer>
+</main></div></body></html>

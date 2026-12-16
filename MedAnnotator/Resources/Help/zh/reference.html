@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file:; img-src 'self' file:; script-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>完整功能列表 · MedAnnotator</title>
+<link rel="stylesheet" href="../guide.css">
+<script src="../guide.js" defer></script>
+</head>
+<body id="top">
+<header><div><a class="brand" href="quickstart.html"><img src="../../Icons/MedAnnotator.png" width="32" height="32" alt=""> MedAnnotator</a>
+<nav><a href="quickstart.html">快速上手</a> <a href="reference.html" aria-current="page">完整功能列表</a> <a href="format.html">标注包解析</a></nav>
+<a id="language" href="../en/reference.html" lang="en">English</a></div></header>
+<div class="layout"><aside>
+<div class="tools" hidden><input type="search" id="filter" placeholder="筛选本页章节" aria-label="筛选本页章节">
+<button type="button" id="print">打印</button></div>
+<nav id="contents"><a href="#workbench">影像、任务与语言</a><a href="#display">调窗和布局</a><a href="#classify">全图分类与实例管理</a><a href="#boxes">画框与调框</a><a href="#masks">实例分割</a><a href="#landmarks">关键点和骨架线</a><a href="#templates">配置与共享模板</a><a href="#review">保存、质检与续标</a><a href="#keys">快捷键</a></nav>
+<p id="empty" hidden role="status">没有匹配的章节</p>
+</aside>
+<main><h1>完整功能列表</h1>
+<p>MedAnnotator 一次编辑一份灰度影像。按任务操作请看<a href="quickstart.html">快速上手</a>，算法对接请看<a href="format.html">标注包解析</a>。在离线帮助里可输入关键词筛选章节，鼠标放在 Slicer 中的按钮上可查看简短提示。</p>
+<section id="workbench"><h2>影像、任务与语言</h2>
+<table>
+<thead>
+<tr>
+<th>控件</th>
+<th>用法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>打开</td>
+<td>加载本地单通道 NIfTI、NRRD、MHA 或 Slicer 能读取的灰度图像。每次选一个序列或一帧。</td>
+</tr>
+<tr>
+<td>DICOM</td>
+<td>打开 Slicer 的 DICOM 浏览器，导入并加载序列。请在列表中核对当前要标注的影像。</td>
+</tr>
+<tr>
+<td>影像列表</td>
+<td>在已加载的影像间切换。影像仍在场景中时，其任务会保留。切换可能放弃正在绘制且未结束的自由线。</td>
+</tr>
+<tr>
+<td>精简、展开</td>
+<td>隐藏或恢复影像选择、模板和调窗工具。文字显示不全时可向右拉宽侧栏。</td>
+</tr>
+<tr>
+<td>EN、中文</td>
+<td>切换工作区、内置模板显示名和离线文档。首次使用跟随操作系统语言，之后由 Slicer 记住偏好。切换前请结束或取消绘制。Slicer 自身菜单和原生工具选项沿用宿主语言。</td>
+</tr>
+<tr>
+<td>练习、帮助</td>
+<td>加载合成影像、完成示例或缺一点的草稿。帮助内有三份离线文档，可在浏览器打印或存为 PDF。</td>
+</tr>
+</tbody>
+</table>
+<p>请使用体素轴互相垂直的影像。影像带空间变换时可能需要 <strong>创建标注副本</strong>。用 <strong>模板 → 另存校正影像副本…</strong> 单独保留副本，以便下次在相同网格续标。源文件另行保留。彩色图先准备单通道版本，多帧数据先选定要标注的影像。采集方向可倾斜，画框时切面要与体素网格对齐。</p>
+</section><section id="display"><h2>调窗和布局</h2>
+<p>点 <strong>肺、纵隔、腹部、肝、骨、脑</strong> 等预设可一键调窗。预设由当前模板决定，看到 <strong>更多</strong> 时可展开其余窗口。点 <strong>自动窗</strong> 恢复自动调窗。</p>
+<p>点 <strong>调窗</strong> 输入窗宽、窗位，修改时可直接预览。点 <strong>取消</strong> 恢复之前的显示。点 <strong>应用并记住</strong> 后，本次运行期间可在其他影像上点 <strong>自定义窗</strong> 复用这一组数值。点 <strong>填入上次</strong> 可继续微调。要长期保留和分享一组窗宽窗位，可将它加入模板预设。调窗不会修改原像素。</p>
+<p><strong>适配</strong> 重新调整显示范围，<strong>单窗</strong> 显示一个切面，<strong>四窗</strong> 显示三个切面和三维视图。滚轮翻层。用平片上的尺寸或面积前，请核对像素间距。</p>
+</section><section id="classify"><h2>全图分类与实例管理</h2>
+<ul>
+<li><strong>全图</strong> 可填写单选、多选、文本、数值。星号表示必填。如要记录阴性，须按任务要求明确选择相应选项。实例列表为空本身没有诊断含义。</li>
+<li><strong>实例 → 新建</strong> 设置下一个实例的类别。可画二维框、三维框或点 <strong>新分割</strong>。列表显示编号、标注类型和必填进度。下方的类别、自定义名称和属性只影响当前实例。</li>
+<li>单击列表行或框内可选中实例。重叠框可反复单击轮换。若新类别不再使用已填的某些字段，切换前会要求确认。</li>
+<li><strong>定位、隐藏、显示、锁定、解锁</strong> 便于逐个检查。隐藏和锁定的实例仍会参与质检和导出。显示状态只在当前任务界面生效。</li>
+<li><strong>删除</strong> 会一起删除该实例的属性、关键点、框和分割。删除带掩膜的实例无法撤销，建议先存草稿。</li>
+</ul>
+</section><section id="boxes"><h2>画框与调框</h2>
+<p>在切面上按住左键沿对角线拖动。<strong>画二维框</strong> 只占一层。<strong>画三维框</strong> 以毫米指定初始厚度，系统会取整层并限制在图像范围内。可到其他切面微调。框沿 I、J、K 三个方向对齐。单帧图像使用二维框。</p>
+<p>拖框内可平移，拖边或角可缩放。<strong>调框</strong> 使用从 1 开始、包含起点和终点的体素编号。例如 4 到 7 共选四个体素。<strong>重画</strong> 替换已有框，<strong>移除框</strong> 保留其他标注，<strong>补框</strong> 给已有实例添加框。点 <strong>编辑分割</strong> 可继续编辑同一实例。调框不会让已有掩膜跟着变形。</p>
+<table>
+<thead>
+<tr>
+<th>切片窗右下角</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>定位</td>
+<td>保留缩放比例，跳到所选框中心。框外的编号按钮也可选中并定位该框。</td>
+</tr>
+<tr>
+<td>控件</td>
+<td>同时显示或隐藏切片窗中的拖动手柄和编号按钮。关闭后仍显示框轮廓，不能拖框。也可在实例页单独取消显示编号按钮。</td>
+</tr>
+<tr>
+<td>联动</td>
+<td>在平移或缩放时，让显示同一影像的其他切面跟随鼠标。建议打开四窗和控件。拖动时按 Esc 可取消并恢复此前层面。</td>
+</tr>
+</tbody>
+</table>
+</section><section id="masks"><h2>实例分割</h2>
+<p>在 <strong>分割</strong> 页核对当前实例。不同实例的掩膜可以重叠。可用 <strong>新建</strong>、已有框或已有分割开始。<strong>框内阈值</strong> 会用当前框内符合上下限的体素替换该实例的整份掩膜。<strong>直接应用</strong> 可选择仅保留最大连通区域。<strong>点选种子</strong> 只保留与点击位置连通且符合阈值的区域。</p>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>操作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>画笔、橡皮</td>
+<td>调节笔刷直径后拖动。只有需要跨层修改时才开启球形笔刷。</td>
+</tr>
+<tr>
+<td>轮廓、沿边勾画、剪刀</td>
+<td>闭合轮廓填充、沿局部灰度边界勾画、裁切或填充选区。请核对影响层数及是否作用于所有可见分割。</td>
+</tr>
+<tr>
+<td>层间插值</td>
+<td>在间隔层上勾画轮廓，先预览，检查中间各层，再决定应用或取消。</td>
+</tr>
+<tr>
+<td>平滑、连通域、全图阈值</td>
+<td>修整边界、处理连通区域或在整幅影像上按灰度筛选。应用前核对范围。</td>
+</tr>
+<tr>
+<td>透明度、面积或体积、三维预览</td>
+<td>调整显示，按影像间距计算非空掩膜大小，按需生成表面。继续编辑会结束预览。</td>
+</tr>
+<tr>
+<td>按分割生成框</td>
+<td>用掩膜的外接框创建或替换当前实例的框。</td>
+</tr>
+<tr>
+<td>撤销分割、重做、结束工具</td>
+<td>分割有单独的历史记录。切换实例或任务前先结束工具。</td>
+</tr>
+</tbody>
+</table>
+<p>电脑配置较低时，可以先画框，再在框内执行阈值操作，平时关闭三维预览。使用原生分割工具后请检查结果再保存。</p>
+</section><section id="landmarks"><h2>关键点和骨架线</h2>
+<p>在 <strong>点与线</strong> 页选择全图或某个实例。<strong>连续补标</strong> 按模板顺序跳过已标点和选填点。选填点可用 <strong>标选中点</strong>。点位有误可 <strong>重新标点</strong> 或直接拖动。<strong>清除</strong> 移除选中点，<strong>定位</strong> 跳到已标点。<strong>检查漏标</strong> 会检查全图和各个实例。连线两端都已标好时，系统按模板自动连线。</p>
+<p><strong>自由骨架线</strong> 属于全图。可先填线名，点 <strong>开始连线</strong>，逐个点击顶点。两次点击之间可滚动切层。退格键移除刚加的顶点，右键或回车结束，Esc 放弃未完成线。已完成的线可拖动顶点、定位或删除。自由线不能替代模板要求的关键点。</p>
+</section><section id="templates"><h2>配置与共享模板</h2>
+<ol>
+<li>先选一个接近任务的模板。内置七种模板覆盖通用标注、肺部 CT、MR、平片、双下肢力线、腰椎中心线和实例长短轴。</li>
+<li>打开 <strong>模板 → 编辑模板…</strong>，设定名称、ID 和模态。六个页签分别管理全图字段、实例类别与颜色、实例属性、全图点线、实例点线和预设窗。</li>
+<li>按需添加、编辑、排序、移除条目。选项需有不同的 ID。数值可设范围和单位。实例属性可限定适用类别。明确勾选关键点是否必标，并设置点对连线。只改显示名时请保留原 ID。</li>
+<li><strong>校验</strong> 检查定义。<strong>另存 JSON</strong> 保存独立模板，<strong>应用模板</strong> 在当前界面使用。模板菜单也可导入、导出 JSON。每份标注包内都包含当时的模板副本。</li>
+<li>兼容的属性变更可保留已有答案。不兼容时会弹出 <strong>清空并切换</strong>。如需保留旧结果，请取消切换，先存草稿。</li>
+</ol>
+<p><img src="editor.png" alt="模板编辑器中配置实例属性及适用类别" /></p>
+</section><section id="review"><h2>保存、质检与续标</h2>
+<p><strong>存草稿</strong> 允许缺项，点位未标齐时会提醒。<strong>质检</strong> 检查全图和实例的必填项、必标点及空间标注。按弹窗点 <strong>开始补标</strong> 或 <strong>定位缺项</strong>。每个已完成的实例至少要有一个框、一份非空掩膜或一个关键点。<strong>完成导出</strong> 通过质检后写入完成稿。质检无法判断标注内容是否准确。</p>
+<p>续标时先加载配对影像，再点 <strong>读标注</strong>。网格或像素指纹不同会被拒绝，请核对序列和校正副本。读入可能覆盖当前任务。切换标注、清空场景或退出前都请先保存。内存中的编辑没有自动备份。</p>
+</section><section id="keys"><h2>快捷键</h2>
+<table>
+<thead>
+<tr>
+<th>打开 MedAnnotator 时</th>
+<th>操作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B、V</td>
+<td>在切片窗内启动二维框、三维框。</td>
+</tr>
+<tr>
+<td>J、K 或 Alt+右、Alt+左</td>
+<td>下一个、上一个实例。</td>
+</tr>
+<tr>
+<td>F</td>
+<td>在切片窗内适配显示。</td>
+</tr>
+<tr>
+<td>Esc</td>
+<td>取消当前交互。</td>
+</tr>
+<tr>
+<td>退格、回车</td>
+<td>撤回未完成线的最后一个顶点、结束连线。</td>
+</tr>
+<tr>
+<td>Alt+Z</td>
+<td>撤销一次标注编辑。分割请使用独立的撤销按钮。</td>
+</tr>
+<tr>
+<td>Alt+S、Alt+Q</td>
+<td>存草稿、质检。</td>
+</tr>
+</tbody>
+</table>
+<p>若快捷键没有反应，先结束当前工具，退出文本输入状态并将鼠标移到切片窗。反馈问题时建议用 <strong>练习</strong> 复现，提供 Slicer 版本和操作步骤，避免附带患者资料。</p>
+</section>
+<footer><a href="#top">回到页首</a><span>huangyechong@sensecare.com</span></footer>
+</main></div></body></html>

@@ -1,0 +1,196 @@
+{
+  "format": "medannotator.template/v1",
+  "id": "dx",
+  "name": "DR · Radiograph",
+  "modality": "DX",
+  "image_fields": [
+    {
+      "id": "finding",
+      "name": "Finding",
+      "type": "choice",
+      "required": true,
+      "options": [
+        {
+          "id": "negative",
+          "name": "Target absent"
+        },
+        {
+          "id": "positive",
+          "name": "Target present"
+        },
+        {
+          "id": "unsure",
+          "name": "Uncertain"
+        }
+      ]
+    },
+    {
+      "id": "view",
+      "name": "Projection",
+      "type": "choice",
+      "required": false,
+      "options": [
+        {
+          "id": "ap",
+          "name": "AP"
+        },
+        {
+          "id": "pa",
+          "name": "PA"
+        },
+        {
+          "id": "lat",
+          "name": "Lateral"
+        },
+        {
+          "id": "obl",
+          "name": "Oblique"
+        },
+        {
+          "id": "other",
+          "name": "Other"
+        }
+      ]
+    },
+    {
+      "id": "region",
+      "name": "Region",
+      "type": "multi",
+      "required": false,
+      "options": [
+        {
+          "id": "brain",
+          "name": "Head and neck"
+        },
+        {
+          "id": "chest",
+          "name": "Chest"
+        },
+        {
+          "id": "abdomen",
+          "name": "Abdomen"
+        },
+        {
+          "id": "pelvis",
+          "name": "Pelvis"
+        },
+        {
+          "id": "spine",
+          "name": "Spine"
+        },
+        {
+          "id": "limbs",
+          "name": "Limbs"
+        },
+        {
+          "id": "other",
+          "name": "Other"
+        }
+      ]
+    },
+    {
+      "id": "quality",
+      "name": "Image quality",
+      "type": "choice",
+      "required": false,
+      "options": [
+        {
+          "id": "ok",
+          "name": "Usable"
+        },
+        {
+          "id": "limited",
+          "name": "Limited"
+        },
+        {
+          "id": "reject",
+          "name": "Unusable"
+        }
+      ]
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "text",
+      "required": false
+    }
+  ],
+  "classes": [
+    {
+      "id": "lesion",
+      "name": "Lesion",
+      "color": "#19c7ae"
+    },
+    {
+      "id": "anatomy",
+      "name": "Anatomy",
+      "color": "#559eff"
+    },
+    {
+      "id": "other",
+      "name": "Other",
+      "color": "#ffa64b"
+    }
+  ],
+  "instance_fields": [
+    {
+      "id": "side",
+      "name": "Side",
+      "type": "choice",
+      "required": false,
+      "options": [
+        {
+          "id": "left",
+          "name": "Left"
+        },
+        {
+          "id": "right",
+          "name": "Right"
+        },
+        {
+          "id": "midline",
+          "name": "Midline"
+        },
+        {
+          "id": "both",
+          "name": "Bilateral"
+        },
+        {
+          "id": "na",
+          "name": "Not applicable"
+        }
+      ]
+    },
+    {
+      "id": "margin",
+      "name": "Margin",
+      "type": "choice",
+      "required": false,
+      "options": [
+        {
+          "id": "clear",
+          "name": "Well defined"
+        },
+        {
+          "id": "unclear",
+          "name": "Indistinct"
+        },
+        {
+          "id": "unsure",
+          "name": "Uncertain"
+        }
+      ]
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "text",
+      "required": false
+    }
+  ],
+  "landmarks": {
+    "points": [],
+    "edges": []
+  },
+  "windows": []
+}

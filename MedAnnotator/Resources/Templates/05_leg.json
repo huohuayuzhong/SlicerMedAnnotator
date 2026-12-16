@@ -1,0 +1,135 @@
+{
+  "format": "medannotator.template/v1",
+  "id": "leg",
+  "name": "DR · Lower limb alignment",
+  "modality": "DX",
+  "image_fields": [
+    {
+      "id": "quality",
+      "name": "Image quality",
+      "type": "choice",
+      "required": false,
+      "options": [
+        {
+          "id": "ok",
+          "name": "Usable"
+        },
+        {
+          "id": "limited",
+          "name": "Limited"
+        },
+        {
+          "id": "reject",
+          "name": "Unusable"
+        }
+      ]
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "text",
+      "required": false
+    }
+  ],
+  "classes": [
+    {
+      "id": "bone",
+      "name": "Bone structure",
+      "color": "#17c6af"
+    },
+    {
+      "id": "lesion",
+      "name": "Abnormal region",
+      "color": "#ffab47"
+    }
+  ],
+  "instance_fields": [
+    {
+      "id": "side",
+      "name": "Side",
+      "type": "choice",
+      "required": false,
+      "options": [
+        {
+          "id": "left",
+          "name": "Left"
+        },
+        {
+          "id": "right",
+          "name": "Right"
+        },
+        {
+          "id": "midline",
+          "name": "Midline"
+        },
+        {
+          "id": "both",
+          "name": "Bilateral"
+        },
+        {
+          "id": "na",
+          "name": "Not applicable"
+        }
+      ]
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "text",
+      "required": false
+    }
+  ],
+  "landmarks": {
+    "points": [
+      {
+        "id": "lh",
+        "name": "Left femoral head center",
+        "required": true
+      },
+      {
+        "id": "lk",
+        "name": "Left knee center",
+        "required": true
+      },
+      {
+        "id": "la",
+        "name": "Left ankle center",
+        "required": true
+      },
+      {
+        "id": "rh",
+        "name": "Right femoral head center",
+        "required": true
+      },
+      {
+        "id": "rk",
+        "name": "Right knee center",
+        "required": true
+      },
+      {
+        "id": "ra",
+        "name": "Right ankle center",
+        "required": true
+      }
+    ],
+    "edges": [
+      [
+        "lh",
+        "lk"
+      ],
+      [
+        "lk",
+        "la"
+      ],
+      [
+        "rh",
+        "rk"
+      ],
+      [
+        "rk",
+        "ra"
+      ]
+    ]
+  },
+  "windows": []
+}

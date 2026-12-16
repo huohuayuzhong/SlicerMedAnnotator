@@ -1,0 +1,174 @@
+{
+  "format": "medannotator.template/v1",
+  "id": "spine",
+  "name": "Spine · Lumbar centerline",
+  "modality": "ANY",
+  "image_fields": [
+    {
+      "id": "quality",
+      "name": "Image quality",
+      "type": "choice",
+      "required": false,
+      "options": [
+        {
+          "id": "ok",
+          "name": "Usable"
+        },
+        {
+          "id": "limited",
+          "name": "Limited"
+        },
+        {
+          "id": "reject",
+          "name": "Unusable"
+        }
+      ]
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "text",
+      "required": false
+    }
+  ],
+  "classes": [
+    {
+      "id": "body",
+      "name": "Vertebral body",
+      "color": "#27c7a6"
+    },
+    {
+      "id": "disc",
+      "name": "Disc",
+      "color": "#ffaf48"
+    }
+  ],
+  "instance_fields": [
+    {
+      "id": "level",
+      "name": "Spinal level",
+      "type": "choice",
+      "required": false,
+      "options": [
+        {
+          "id": "L1",
+          "name": "L1"
+        },
+        {
+          "id": "L2",
+          "name": "L2"
+        },
+        {
+          "id": "L3",
+          "name": "L3"
+        },
+        {
+          "id": "L4",
+          "name": "L4"
+        },
+        {
+          "id": "L5",
+          "name": "L5"
+        },
+        {
+          "id": "S1",
+          "name": "S1"
+        }
+      ]
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "text",
+      "required": false
+    }
+  ],
+  "landmarks": {
+    "points": [
+      {
+        "id": "L1",
+        "name": "L1 body center",
+        "required": true
+      },
+      {
+        "id": "L2",
+        "name": "L2 body center",
+        "required": true
+      },
+      {
+        "id": "L3",
+        "name": "L3 body center",
+        "required": true
+      },
+      {
+        "id": "L4",
+        "name": "L4 body center",
+        "required": true
+      },
+      {
+        "id": "L5",
+        "name": "L5 body center",
+        "required": true
+      },
+      {
+        "id": "S1",
+        "name": "S1 center",
+        "required": false
+      }
+    ],
+    "edges": [
+      [
+        "L1",
+        "L2"
+      ],
+      [
+        "L2",
+        "L3"
+      ],
+      [
+        "L3",
+        "L4"
+      ],
+      [
+        "L4",
+        "L5"
+      ],
+      [
+        "L5",
+        "S1"
+      ]
+    ]
+  },
+  "windows": [
+    {
+      "name": "Lung",
+      "width": 1500,
+      "level": -600
+    },
+    {
+      "name": "Mediastinum",
+      "width": 350,
+      "level": 40
+    },
+    {
+      "name": "Abdomen",
+      "width": 400,
+      "level": 50
+    },
+    {
+      "name": "Liver",
+      "width": 150,
+      "level": 70
+    },
+    {
+      "name": "Bone",
+      "width": 1800,
+      "level": 400
+    },
+    {
+      "name": "Brain",
+      "width": 80,
+      "level": 40
+    }
+  ]
+}

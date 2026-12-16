@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file:; img-src 'self' file:; script-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>File format · MedAnnotator</title>
+<link rel="stylesheet" href="../guide.css">
+<script src="../guide.js" defer></script>
+</head>
+<body id="top">
+<header><div><a class="brand" href="quickstart.html"><img src="../../Icons/MedAnnotator.png" width="32" height="32" alt=""> MedAnnotator</a>
+<nav><a href="quickstart.html">Quick start</a> <a href="reference.html">Reference</a> <a href="format.html" aria-current="page">File format</a></nav>
+<a id="language" href="../zh/format.html" lang="zh">简体中文</a></div></header>
+<div class="layout"><aside>
+<div class="tools" hidden><input type="search" id="filter" placeholder="Filter sections" aria-label="Filter sections">
+<button type="button" id="print">Print</button></div>
+<nav id="contents"><a href="#run">Validate a bundle in a terminal</a><a href="#contents">Archive and manifest</a><a href="#templates">Labels and connections</a><a href="#geometry">Coordinates and box math</a><a href="#masks">Restore cropped masks</a><a href="#pairing">Verify the image pair</a><a href="#fixtures">Expected reader results</a></nav>
+<p id="empty" hidden role="status">No matching sections</p>
+</aside>
+<main><h1>Annotation bundle format v1</h1>
+<p>Use the <strong>Python reader</strong> first. A bundle records labels, geometry, a template and optional instance masks. Keep the scalar source image separately. Do not use an empty box list to infer a negative class or use a draft as a finished label.</p>
+<section id="run"><h2>Validate a bundle in a terminal</h2>
+<p>Run these commands from the extracted repository root with Python and NumPy. Slicer is optional for parsing. The last command requires a new output directory and streams one full-grid binary NIfTI per mask.</p>
+<pre><code class="language-shell">python tools/parse_examples.py
+python tools/read_annotation.py MedAnnotator/Resources/Examples/CT.medanno.zip
+python tools/read_annotation.py MedAnnotator/Resources/Examples/CT.medanno.zip --full-masks masks-out
+</code></pre>
+<p><code>tools/parse_examples.py path.medanno.zip</code> prints derived JSON including free text, class names, connected edges, box centers and mask paths. Keep that output private. The derived JSON has different keys from the original manifest. To open a sample in Slicer use <a href="quickstart.html">Practice</a> to generate its matching image.</p>
+</section><section id="contents"><h2>Archive and manifest</h2>
+<p>A <strong>.medanno.zip</strong> is an unencrypted ZIP with <code>annotations.json</code> in UTF-8 at the root and one <code>masks/&lt;instance-id&gt;.nii.gz</code> for each non-null mask. There are no source pixels or DICOM headers. Free text, geometry and fingerprints can still be sensitive. Read only expected entries. Reject unexpected, duplicate, corrupt or oversized members.</p>
+<table>
+<thead>
+<tr>
+<th>Root field</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>format</td>
+<td>Literal <code>medannotator.case/v1</code>. Reject unknown versions.</td>
+</tr>
+<tr>
+<td>status</td>
+<td><code>draft</code> permits omissions. <code>complete</code> must pass structural and completeness checks. The reader computes <code>issues</code> at load time.</td>
+</tr>
+<tr>
+<td>modality</td>
+<td><code>CT</code>, <code>MR</code>, <code>DX</code> for radiographs, or <code>ANY</code>.</td>
+</tr>
+<tr>
+<td>template</td>
+<td>Embedded <code>medannotator.template/v1</code> definition as used for this case. Do not substitute a newer definition with the same name.</td>
+</tr>
+<tr>
+<td>image</td>
+<td><code>size_ijk</code>, <code>ijk_to_ras</code> and <code>sha256</code>. Use all three to check the paired volume.</td>
+</tr>
+<tr>
+<td>image_values</td>
+<td>Map from image field ID to the recorded value.</td>
+</tr>
+<tr>
+<td>instances</td>
+<td>Array of objects with independent classes, attributes, boxes, masks and landmark sets.</td>
+</tr>
+<tr>
+<td>points</td>
+<td>Map from image landmark ID to continuous [i, j, k] coordinates.</td>
+</tr>
+<tr>
+<td>curves</td>
+<td>Image-level polylines, each with <code>id</code>, <code>name</code> and ordered <code>points_ijk</code> vertices.</td>
+</tr>
+</tbody>
+</table>
+<h3>A real instance from the synthetic CT example</h3>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;110ce3775d6b5102a5d70af0fd025afc&quot;,
+  &quot;number&quot;: 1,
+  &quot;class_id&quot;: &quot;nodule&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;values&quot;: {&quot;lobe&quot;: &quot;unsure&quot;, &quot;density&quot;: &quot;unsure&quot;},
+  &quot;box&quot;: {
+    &quot;min_ijk&quot;: [219, 140, 26],
+    &quot;max_ijk_exclusive&quot;: [253, 173, 35],
+    &quot;slice_axis&quot;: null
+  },
+  &quot;points&quot;: {},
+  &quot;mask&quot;: {
+    &quot;start_ijk&quot;: [226, 146, 27],
+    &quot;size_ijk&quot;: [21, 17, 7],
+    &quot;voxel_count&quot;: 1623,
+    &quot;sha256&quot;: &quot;078c4376976efcb7d5fd399a9644a0b8a40901e19083284c7ba530591c03f968&quot;
+  }
+}
+</code></pre>
+<p>Use <code>id</code>, a unique 32-character lowercase hexadecimal string, to join annotations to masks within a case. <code>number</code> is the positive display number. <code>name</code> can be empty. Resolve <code>class_id</code> in <code>template.classes</code>. For an instance without a box or mask the corresponding field is JSON <code>null</code>. A completed instance requires at least one spatial annotation. Different instances can overlap.</p>
+</section><section id="templates"><h2>Labels and connections</h2>
+<ul>
+<li>Match <code>image_values</code> to <code>template.image_fields</code> and <code>instances[].values</code> to <code>template.instance_fields</code>. Optional <code>classes</code> restricts a field to listed class IDs. Missing fields have no key. An omitted field does not mean zero or false.</li>
+<li>A <code>choice</code> stores one option ID. A <code>multi</code> stores a nonempty list of distinct option IDs. A <code>text</code> stores a string of up to 500 characters. A <code>number</code> stores a finite number in the declared unit with optional <code>min</code> and <code>max</code>. Fields default to optional.</li>
+<li>Image points refer to <code>template.landmarks.points</code>. Instance points use <code>template.instance_landmarks.points</code> when present. Points default to required. Use each scope’s <code>edges</code> array of ID pairs, retaining only pairs whose endpoints exist in that scope. Do not connect landmarks across instances.</li>
+<li>Polylines are independent of landmark IDs and contain 2–10,000 vertices. Preserve order. Resolve display labels using IDs, independently of the current interface language. Class colors and window presets are presentation settings.</li>
+</ul>
+</section><section id="geometry"><h2>Coordinates and box math</h2>
+<p><strong>IJK uses zero-based voxel centers. NumPy uses [K, J, I].</strong> Single-frame data retains a K dimension of one. Use the full 4×4 matrix, including orientation, origin and spacing. Multiply the homogeneous column vector <code>[i,j,k,1]</code> by <code>image.ijk_to_ras</code> to obtain RAS in mm. For LPS, negate the first two RAS components. Coordinates can be fractional and extend to the voxel edges from −0.5 through size − 0.5. A singleton axis uses 0.</p>
+<p><strong>Boxes use integer half-open intervals</strong> <code>[min_ijk, max_ijk_exclusive)</code> on each axis. In NumPy use <code>array[k0:k1, j0:j1, i0:i1]</code>. Size is <code>hi − lo</code>, center is <code>(lo + hi − 1) / 2</code>. Physical corners use <code>lo − 0.5</code> and <code>hi − 0.5</code>. Transform all eight corners before computing world bounds. The editor uses inclusive one-based bounds, so its start is <code>lo + 1</code> and its end is <code>hi</code>.</p>
+<p><code>slice_axis</code> is <code>null</code> for 3D, or 0, 1, 2 for a 2D box whose extent is one voxel along I, J or K respectively. For single-frame DR use 2 with K bounds [0, 1). Never assume that a 2D box always lies in an axial anatomical plane.</p>
+<p>For the CT instance above the array slice is <code>[26:35,140:173,219:253]</code>, shape (9, 33, 34), center IJK (235.5, 156, 30) and RAS (64.175, 23.8, 0) mm.</p>
+</section><section id="masks"><h2>Restore cropped masks</h2>
+<p>Each mask is a tightly cropped, gzip-compressed NIfTI-1 file, little-endian <code>uint8</code> with values 0/1. Data begins at byte 352 after decompression. The header uses sform code 1, qform code 0 and mm. Its affine is the source matrix times a voxel translation by <code>start_ijk</code>. The SHA-256 covers the contiguous binary payload only, ordered KJI with I varying fastest. Check <code>voxel_count</code> against the number of nonzero voxels.</p>
+<p>Paste the crop at its own <code>start_ijk</code>, using its own <code>size_ijk</code>. The box can differ from the mask. The CT example starts at (226, 146, 27), has NumPy shape (7, 17, 21) and contains 1,623 foreground voxels. Preserve overlapping masks independently. Libraries such as NiBabel normally expose IJK arrays, so check axis order before transposing.</p>
+<pre><code class="language-python">from pathlib import Path
+from tools.read_annotation import Bundle, full_mask
+from tools.parse_examples import box_info, connected
+
+file = Path(&quot;MedAnnotator/Resources/Examples/CT.medanno.zip&quot;)
+with Bundle(file) as reader:
+    doc = reader.verify()
+    if doc[&quot;status&quot;] != &quot;complete&quot;:
+        raise ValueError(reader.issues)
+    template = doc[&quot;template&quot;]
+    image_edges = connected(template[&quot;landmarks&quot;], doc[&quot;points&quot;])
+    for obj in doc[&quot;instances&quot;]:
+        box = box_info(obj[&quot;box&quot;], reader.geometry)
+        edges = connected(template.get(&quot;instance_landmarks&quot;, {}), obj[&quot;points&quot;])
+        crop = reader.mask(obj)
+        if crop is not None:
+            (i, j, k), data = crop
+            print(obj[&quot;id&quot;], (i, j, k), data.shape, int(data.sum()))
+        mask = full_mask(reader, obj)
+        if mask is not None:
+            assert mask.shape == tuple(doc[&quot;image&quot;][&quot;size_ijk&quot;][::-1])
+            assert int(mask.sum()) == obj[&quot;mask&quot;][&quot;voxel_count&quot;]
+</code></pre>
+<p><code>Bundle.verify()</code> validates the archive and reads all masks. <code>reader.mask(obj)</code> returns a start and a cropped KJI array or <code>None</code>. <code>full_mask</code> allocates the full grid. For large data operate on crops or use the streaming CLI.</p>
+</section><section id="pairing"><h2>Verify the image pair</h2>
+<p>The image digest is SHA-256 over the ASCII NumPy <code>dtype.str</code> immediately followed by the uncompressed pixel bytes in C order, slice by slice. Hash the same scalar values Slicer loaded, before windowing or casting. A file hash is different. Match all three dimensions exactly and each matrix element within absolute tolerance 1e−5. If a transformed copy was used, pair against the saved corrected image.</p>
+<pre><code class="language-python">from tools.read_annotation import Bundle
+from MedAnnotatorLib.geometry import Geometry
+
+def validate_pair(path, pixels_kji, ijk_to_ras):
+    geometry = Geometry(pixels_kji.shape[::-1], ijk_to_ras)
+    with Bundle(path, expected=geometry.describe(pixels_kji)) as reader:
+        return reader.verify()
+</code></pre>
+<p>Without <code>expected</code> the reader checks internal integrity only. Select complete cases explicitly in dataset code. Integrity checks cannot establish clinical correctness. The manifest limit is 16 MiB, standalone template limit 1 MiB, per-crop limit 512 MiB and aggregate uncompressed mask limit 2 GiB. Cases support up to 2,048 instances and 512 free paths.</p>
+</section><section id="fixtures"><h2>Expected reader results</h2>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Status</th>
+<th>Boxes</th>
+<th>Masks</th>
+<th>Points</th>
+<th>Edges</th>
+<th>Paths</th>
+<th>Issues</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MR</td>
+<td>complete</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>CTBoxes</td>
+<td>complete</td>
+<td>2</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>DRBox</td>
+<td>complete</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>CT</td>
+<td>complete</td>
+<td>2</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>DR</td>
+<td>complete</td>
+<td>0</td>
+<td>0</td>
+<td>6</td>
+<td>4</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Axes</td>
+<td>complete</td>
+<td>2</td>
+<td>0</td>
+<td>8</td>
+<td>4</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr>
+<td>DRDraft</td>
+<td>draft</td>
+<td>0</td>
+<td>0</td>
+<td>5</td>
+<td>3</td>
+<td>0</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p><a href="https://github.com/huohuayuzhong/SlicerMedAnnotator/blob/main/tools/read_annotation.py">Source reader</a> · <a href="https://github.com/huohuayuzhong/SlicerMedAnnotator/blob/main/tools/parse_examples.py">Derived JSON example</a> · <a href="https://github.com/huohuayuzhong/SlicerMedAnnotator/blob/main/MedAnnotator/MedAnnotatorLib/model.py">Field validation</a> · <a href="reference.html">Feature reference</a></p>
+</section>
+<footer><a href="#top">Back to top</a><span>huangyechong@sensecare.com</span></footer>
+</main></div></body></html>

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file:; img-src 'self' file:; script-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Reference · MedAnnotator</title>
+<link rel="stylesheet" href="../guide.css">
+<script src="../guide.js" defer></script>
+</head>
+<body id="top">
+<header><div><a class="brand" href="quickstart.html"><img src="../../Icons/MedAnnotator.png" width="32" height="32" alt=""> MedAnnotator</a>
+<nav><a href="quickstart.html">Quick start</a> <a href="reference.html" aria-current="page">Reference</a> <a href="format.html">File format</a></nav>
+<a id="language" href="../zh/reference.html" lang="zh">简体中文</a></div></header>
+<div class="layout"><aside>
+<div class="tools" hidden><input type="search" id="filter" placeholder="Filter sections" aria-label="Filter sections">
+<button type="button" id="print">Print</button></div>
+<nav id="contents"><a href="#workbench">Images, sessions and language</a><a href="#display">Display and window presets</a><a href="#classify">Image labels and instances</a><a href="#boxes">Draw and edit boxes</a><a href="#masks">Instance masks</a><a href="#landmarks">Landmarks and paths</a><a href="#templates">Design and share templates</a><a href="#review">Save, review and resume</a><a href="#keys">Keyboard shortcuts</a></nav>
+<p id="empty" hidden role="status">No matching sections</p>
+</aside>
+<main><h1>Feature reference</h1>
+<p>MedAnnotator works on one scalar grayscale image at a time. Choose the <a href="quickstart.html">task walkthroughs</a> for guided practice or the <a href="format.html">bundle specification</a> for integration. In offline Help use the filter to find a control. Hover over a button in Slicer for a short hint.</p>
+<section id="workbench"><h2>Images, sessions and language</h2>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open</td>
+<td>Load a local scalar NIfTI, NRRD, MHA or supported grayscale image. Choose a single series or frame at a time.</td>
+</tr>
+<tr>
+<td>DICOM</td>
+<td>Use Slicer’s DICOM browser to import and load a series. Check that the intended scalar volume is active in the list.</td>
+</tr>
+<tr>
+<td>Image list</td>
+<td>Switch between loaded volumes. Tasks stay in the scene while their volumes exist. A switch can discard an unfinished path.</td>
+</tr>
+<tr>
+<td>Compact / Expand</td>
+<td>Hide or restore the image selector, template and view tools. Widen the module panel if a label is truncated.</td>
+</tr>
+<tr>
+<td>中文 / EN</td>
+<td>Switch the workbench, built-in labels and offline guides. Initial language follows the operating system. The preference is kept in Slicer settings. Finish or cancel a drawing first. Slicer’s own menus and native effect options follow Slicer.</td>
+</tr>
+<tr>
+<td>Practice / Help</td>
+<td>Open a synthetic exercise, a completed example or a 5/6 draft. Help links to three local guides. Use the browser’s print command to print or save a PDF.</td>
+</tr>
+</tbody>
+</table>
+<p>Use orthogonal grids. A transformed volume may require <strong>Create copy</strong>. Save the result with <strong>Template → Save corrected image…</strong> so you can reopen that grid later. Source files stay separate. Use scalar data for RGB images and choose one volume for multi-frame sequences. An ordinary oblique acquisition can have an orthogonal voxel grid. To draw a box use a slice aligned with that grid.</p>
+</section><section id="display"><h2>Display and window presets</h2>
+<p>Choose a template preset such as <strong>Lung</strong>, <strong>Mediastinum</strong>, <strong>Abdomen</strong>, <strong>Liver</strong>, <strong>Bone</strong> or <strong>Brain</strong>. The available list follows the template. Use <strong>More</strong> when it appears. <strong>Auto</strong> restores automatic windowing.</p>
+<p>In <strong>W/L</strong>, change width and level for a live preview. <strong>Cancel</strong> restores the prior display. <strong>Apply and remember</strong> sets one custom pair for this run of Slicer. <strong>Custom</strong> recalls it on other images. <strong>Use last</strong> copies it back into the dialog for adjustment. To share a durable preset add it to a template. Display changes leave image values intact.</p>
+<p><strong>Fit</strong> refits the view, <strong>Single</strong> uses one slice and <strong>Quad</strong> shows three slice views plus 3D. Scroll to change slices. Check a radiograph’s pixel spacing before interpreting physical dimensions.</p>
+</section><section id="classify"><h2>Image labels and instances</h2>
+<ul>
+<li><strong>Image</strong> holds whole-image single choice, multiple choice, text or numeric fields. An asterisk indicates a required answer. Choose an explicit negative category when that is the intended label. An empty instance list alone has no diagnostic meaning.</li>
+<li><strong>Instances → New</strong> sets the class for the next object. Create a 2D or 3D box or use <strong>New mask</strong>. The list shows the number, label types and required-field progress. The lower class selector, custom name and attributes apply only to the selected object.</li>
+<li>Use the list or click inside a visible box. Repeated clicks cycle overlapping boxes. Change class with care. The module asks before dropping values that the new class does not accept.</li>
+<li><strong>Center</strong>, <strong>Hide / Show</strong> and <strong>Lock / Unlock</strong> help review crowded images. Hidden and locked instances still participate in review and export. Display state is local to the session.</li>
+<li><strong>Delete</strong> removes the instance together with its fields, points, box and mask. Deletion of a masked instance cannot be undone. Save a draft first.</li>
+</ul>
+</section><section id="boxes"><h2>Draw and edit boxes</h2>
+<p>Drag diagonally on a slice. A <strong>2D box</strong> stays on one slice. A <strong>3D box</strong> starts with the requested depth in mm, rounded and clipped to available voxels. Adjust in other planes. Boxes follow I, J and K. Single-frame images support 2D boxes.</p>
+<p>Drag inside to translate, drag an edge or corner to resize. <strong>Edit box</strong> accepts one-based inclusive voxel numbers. For example, entering 4 through 7 selects four voxels. <strong>Redraw</strong> replaces the box, <strong>Remove box</strong> keeps other labels, <strong>Add box</strong> supplies a missing box. Use <strong>Edit mask</strong> to work on the same instance. Changing a box does not reshape an existing mask.</p>
+<table>
+<thead>
+<tr>
+<th>Slice control</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Center</td>
+<td>Jump to the selected box center while keeping the zoom. The external numbered button also selects and centers that box.</td>
+</tr>
+<tr>
+<td>Handles</td>
+<td>Toggle handles and numbered buttons across slice views. Outlines remain when dragging is disabled. The separate checkbox on Instances can hide just the numbered buttons.</td>
+</tr>
+<tr>
+<td>Follow</td>
+<td>While moving or resizing, update other planes showing the same volume from the pointer position. Use Quad with Handles enabled. Esc cancels the drag and restores the previous planes.</td>
+</tr>
+</tbody>
+</table>
+</section><section id="masks"><h2>Instance masks</h2>
+<p>Choose the instance on <strong>Mask</strong>. Masks can overlap. Start with <strong>New</strong>, a selected box or a previous mask. <strong>Box threshold</strong> replaces this instance’s whole mask with voxels in its box between the chosen limits. <strong>Apply now</strong> can keep the largest connected region. <strong>Pick seed</strong> keeps the matching region containing the clicked voxel.</p>
+<table>
+<thead>
+<tr>
+<th>Tools</th>
+<th>How to use them</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Paint, Erase</td>
+<td>Change the brush diameter and drag. Use a sphere only when you want edits across slices.</td>
+</tr>
+<tr>
+<td>Draw, Trace, Scissors</td>
+<td>Close a contour, follow a local intensity boundary, or trim and fill shapes. Check the affected slice range and options such as all visible segments.</td>
+</tr>
+<tr>
+<td>Interpolate</td>
+<td>Outline separated slices, generate a preview, inspect intermediate slices and apply or cancel.</td>
+</tr>
+<tr>
+<td>Smooth, Islands, Threshold</td>
+<td>Refine boundaries, manage connected regions or select an intensity range over the whole image. Check scope before applying.</td>
+</tr>
+<tr>
+<td>Opacity, Area / Volume, 3D preview</td>
+<td>Adjust visibility, measure a nonempty mask using image spacing or compute a surface on demand. Continuing an edit stops the preview.</td>
+</tr>
+<tr>
+<td>Fit box to mask</td>
+<td>Create or replace the instance box with the mask bounds.</td>
+</tr>
+<tr>
+<td>Undo mask, Redo, Stop tool</td>
+<td>Use the separate segmentation history. End the active effect before switching instances or tasks.</td>
+</tr>
+</tbody>
+</table>
+<p>For a lightweight workflow start with boxes, limit thresholding to a box and leave the surface preview off. Inspect native effect results before saving.</p>
+</section><section id="landmarks"><h2>Landmarks and paths</h2>
+<p>On <strong>Points</strong> choose the image or an instance. <strong>Fill missing</strong> walks through missing required points in template order. Use <strong>Place point</strong> for optional points and <strong>Reposition</strong> or dragging for corrections. <strong>Clear</strong> removes the selected point. <strong>Center</strong> finds a placed point. <strong>Check points</strong> reports missing landmarks across scopes. The template connects pairs when both endpoints exist.</p>
+<p><strong>Free paths</strong> are image-level polylines. Name one if needed, click <strong>Start path</strong>, then click the vertices, changing slices as needed. Backspace removes the latest pending vertex. Finish with right-click or Enter. Escape discards an unfinished line. Drag placed vertices to adjust, or choose a path to center or delete. Paths do not satisfy required template points.</p>
+</section><section id="templates"><h2>Design and share templates</h2>
+<ol>
+<li>Pick a starting template. The seven presets cover general labeling, CT lung findings, MR, single-frame radiographs, lower limb alignment, lumbar centerlines and per-instance axes.</li>
+<li>Open <strong>Template → Edit template…</strong>. Name the template and set its ID and modality. Use the six tabs for image fields, classes with colors, instance attributes, image points, instance points and window presets.</li>
+<li>Add, edit, reorder or remove rows. Give choices distinct IDs. Set ranges and units for numbers. Scope instance fields to selected classes when needed. Mark optional landmarks explicitly and connect point pairs. Keep IDs stable when renaming.</li>
+<li><strong>Validate</strong> checks the definition. <strong>Save JSON</strong> writes a standalone template. <strong>Use template</strong> applies it. The template menu can also import or export a JSON file. A case embeds its own copy.</li>
+<li>A compatible change retains existing answers. An incompatible change offers <strong>Clear and switch</strong>. Cancel and save a draft before proceeding if you need the original annotations.</li>
+</ol>
+<p><img src="editor.png" alt="Editing class-specific instance attributes in the template designer" /></p>
+</section><section id="review"><h2>Save, review and resume</h2>
+<p><strong>Save draft</strong> accepts incomplete work after any missing-point warning. <strong>Review</strong> checks required image and instance fields, required points and spatial data. Use <strong>Place missing</strong> or <strong>Go to item</strong> to continue. Each completed instance needs a box, a nonempty mask or at least one point. <strong>Export</strong> writes a complete bundle after review. These checks cannot verify annotation accuracy.</p>
+<p>To resume, open the matching image first, then <strong>Load</strong>. A different grid or pixel fingerprint is rejected. Check that you chose the same series and any corrected copy. Loading can replace the current task. Save before loading, clearing a scene or closing Slicer. Changes in memory are not an automatic backup.</p>
+</section><section id="keys"><h2>Keyboard shortcuts</h2>
+<table>
+<thead>
+<tr>
+<th>While MedAnnotator is active</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B / V</td>
+<td>Start a 2D / 3D box with the pointer over a slice.</td>
+</tr>
+<tr>
+<td>J / K or Alt+Right / Alt+Left</td>
+<td>Next / previous instance.</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Fit while the pointer is over a slice.</td>
+</tr>
+<tr>
+<td>Esc</td>
+<td>Cancel the current interaction.</td>
+</tr>
+<tr>
+<td>Backspace / Enter</td>
+<td>Remove the last unfinished path vertex / finish the path.</td>
+</tr>
+<tr>
+<td>Alt+Z</td>
+<td>Undo an annotation edit. Use mask history for segmentation.</td>
+</tr>
+<tr>
+<td>Alt+S / Alt+Q</td>
+<td>Save a draft / review.</td>
+</tr>
+</tbody>
+</table>
+<p>If a shortcut does nothing, finish the current tool and move the pointer out of the text editor and over a slice. For an issue report, reproduce on <strong>Practice</strong> and share the Slicer version and steps without patient data.</p>
+</section>
+<footer><a href="#top">Back to top</a><span>huangyechong@sensecare.com</span></footer>
+</main></div></body></html>

@@ -1,0 +1,45 @@
+name: "Bug report / 问题反馈"
+description: "Report a problem using a synthetic practice task. 请尽量用练习体模复现。"
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Please use synthetic data only. Do not upload patient images, real annotation bundles, identifiers, private templates or unedited logs.
+        这里的内容会公开。请只使用合成数据，不要上传患者影像、实际标注包、身份信息、非公开模板或未经清理的日志。
+  - type: input
+    id: versions
+    attributes:
+      label: "Slicer, MedAnnotator, OS and language / 软件版本、系统和语言"
+      placeholder: "Slicer 5.12.4 · MedAnnotator 1.3.0 · Windows 11 · 中文"
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: "Installation / 加载方式"
+      options:
+        - "Windows launcher / Windows 启动脚本"
+        - "Additional module paths / 额外模块路径"
+        - "Extensions Manager / 扩展管理器"
+        - "Other / 其他"
+    validations:
+      required: true
+  - type: input
+    id: example
+    attributes:
+      label: "Practice task or synthetic grid / 练习编号或合成影像尺寸"
+      placeholder: "Practice 02 / 练习 02"
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce / 复现步骤"
+      placeholder: "1. Open Practice…"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected and observed behavior / 预期和实际结果"
+    validations:
+      required: true

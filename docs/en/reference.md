@@ -1,0 +1,105 @@
+# Feature reference
+
+MedAnnotator works on one scalar grayscale image at a time. Choose the [task walkthroughs](quickstart.md) for guided practice or the [bundle specification](format.md) for integration. In offline Help use the filter to find a control. Hover over a button in Slicer for a short hint.
+
+<a id="workbench"></a>
+## Images, sessions and language
+
+| Control | Use |
+| --- | --- |
+| Open | Load a local scalar NIfTI, NRRD, MHA or supported grayscale image. Choose a single series or frame at a time. |
+| DICOM | Use Slicer’s DICOM browser to import and load a series. Check that the intended scalar volume is active in the list. |
+| Image list | Switch between loaded volumes. Tasks stay in the scene while their volumes exist. A switch can discard an unfinished path. |
+| Compact / Expand | Hide or restore the image selector, template and view tools. Widen the module panel if a label is truncated. |
+| 中文 / EN | Switch the workbench, built-in labels and offline guides. Initial language follows the operating system. The preference is kept in Slicer settings. Finish or cancel a drawing first. Slicer’s own menus and native effect options follow Slicer. |
+| Practice / Help | Open a synthetic exercise, a completed example or a 5/6 draft. Help links to three local guides. Use the browser’s print command to print or save a PDF. |
+
+Use orthogonal grids. A transformed volume may require **Create copy**. Save the result with **Template → Save corrected image…** so you can reopen that grid later. Source files stay separate. Use scalar data for RGB images and choose one volume for multi-frame sequences. An ordinary oblique acquisition can have an orthogonal voxel grid. To draw a box use a slice aligned with that grid.
+
+<a id="display"></a>
+## Display and window presets
+
+Choose a template preset such as **Lung**, **Mediastinum**, **Abdomen**, **Liver**, **Bone** or **Brain**. The available list follows the template. Use **More** when it appears. **Auto** restores automatic windowing.
+
+In **W/L**, change width and level for a live preview. **Cancel** restores the prior display. **Apply and remember** sets one custom pair for this run of Slicer. **Custom** recalls it on other images. **Use last** copies it back into the dialog for adjustment. To share a durable preset add it to a template. Display changes leave image values intact.
+
+**Fit** refits the view, **Single** uses one slice and **Quad** shows three slice views plus 3D. Scroll to change slices. Check a radiograph’s pixel spacing before interpreting physical dimensions.
+
+<a id="classify"></a>
+## Image labels and instances
+
+- **Image** holds whole-image single choice, multiple choice, text or numeric fields. An asterisk indicates a required answer. Choose an explicit negative category when that is the intended label. An empty instance list alone has no diagnostic meaning.
+- **Instances → New** sets the class for the next object. Create a 2D or 3D box or use **New mask**. The list shows the number, label types and required-field progress. The lower class selector, custom name and attributes apply only to the selected object.
+- Use the list or click inside a visible box. Repeated clicks cycle overlapping boxes. Change class with care. The module asks before dropping values that the new class does not accept.
+- **Center**, **Hide / Show** and **Lock / Unlock** help review crowded images. Hidden and locked instances still participate in review and export. Display state is local to the session.
+- **Delete** removes the instance together with its fields, points, box and mask. Deletion of a masked instance cannot be undone. Save a draft first.
+
+<a id="boxes"></a>
+## Draw and edit boxes
+
+Drag diagonally on a slice. A **2D box** stays on one slice. A **3D box** starts with the requested depth in mm, rounded and clipped to available voxels. Adjust in other planes. Boxes follow I, J and K. Single-frame images support 2D boxes.
+
+Drag inside to translate, drag an edge or corner to resize. **Edit box** accepts one-based inclusive voxel numbers. For example, entering 4 through 7 selects four voxels. **Redraw** replaces the box, **Remove box** keeps other labels, **Add box** supplies a missing box. Use **Edit mask** to work on the same instance. Changing a box does not reshape an existing mask.
+
+| Slice control | Behavior |
+| --- | --- |
+| Center | Jump to the selected box center while keeping the zoom. The external numbered button also selects and centers that box. |
+| Handles | Toggle handles and numbered buttons across slice views. Outlines remain when dragging is disabled. The separate checkbox on Instances can hide just the numbered buttons. |
+| Follow | While moving or resizing, update other planes showing the same volume from the pointer position. Use Quad with Handles enabled. Esc cancels the drag and restores the previous planes. |
+
+<a id="masks"></a>
+## Instance masks
+
+Choose the instance on **Mask**. Masks can overlap. Start with **New**, a selected box or a previous mask. **Box threshold** replaces this instance’s whole mask with voxels in its box between the chosen limits. **Apply now** can keep the largest connected region. **Pick seed** keeps the matching region containing the clicked voxel.
+
+| Tools | How to use them |
+| --- | --- |
+| Paint, Erase | Change the brush diameter and drag. Use a sphere only when you want edits across slices. |
+| Draw, Trace, Scissors | Close a contour, follow a local intensity boundary, or trim and fill shapes. Check the affected slice range and options such as all visible segments. |
+| Interpolate | Outline separated slices, generate a preview, inspect intermediate slices and apply or cancel. |
+| Smooth, Islands, Threshold | Refine boundaries, manage connected regions or select an intensity range over the whole image. Check scope before applying. |
+| Opacity, Area / Volume, 3D preview | Adjust visibility, measure a nonempty mask using image spacing or compute a surface on demand. Continuing an edit stops the preview. |
+| Fit box to mask | Create or replace the instance box with the mask bounds. |
+| Undo mask, Redo, Stop tool | Use the separate segmentation history. End the active effect before switching instances or tasks. |
+
+For a lightweight workflow start with boxes, limit thresholding to a box and leave the surface preview off. Inspect native effect results before saving.
+
+<a id="landmarks"></a>
+## Landmarks and paths
+
+On **Points** choose the image or an instance. **Fill missing** walks through missing required points in template order. Use **Place point** for optional points and **Reposition** or dragging for corrections. **Clear** removes the selected point. **Center** finds a placed point. **Check points** reports missing landmarks across scopes. The template connects pairs when both endpoints exist.
+
+**Free paths** are image-level polylines. Name one if needed, click **Start path**, then click the vertices, changing slices as needed. Backspace removes the latest pending vertex. Finish with right-click or Enter. Escape discards an unfinished line. Drag placed vertices to adjust, or choose a path to center or delete. Paths do not satisfy required template points.
+
+<a id="templates"></a>
+## Design and share templates
+
+1. Pick a starting template. The seven presets cover general labeling, CT lung findings, MR, single-frame radiographs, lower limb alignment, lumbar centerlines and per-instance axes.
+2. Open **Template → Edit template…**. Name the template and set its ID and modality. Use the six tabs for image fields, classes with colors, instance attributes, image points, instance points and window presets.
+3. Add, edit, reorder or remove rows. Give choices distinct IDs. Set ranges and units for numbers. Scope instance fields to selected classes when needed. Mark optional landmarks explicitly and connect point pairs. Keep IDs stable when renaming.
+4. **Validate** checks the definition. **Save JSON** writes a standalone template. **Use template** applies it. The template menu can also import or export a JSON file. A case embeds its own copy.
+5. A compatible change retains existing answers. An incompatible change offers **Clear and switch**. Cancel and save a draft before proceeding if you need the original annotations.
+
+![Editing class-specific instance attributes in the template designer](../../MedAnnotator/Resources/Help/en/editor.png)
+
+<a id="review"></a>
+## Save, review and resume
+
+**Save draft** accepts incomplete work after any missing-point warning. **Review** checks required image and instance fields, required points and spatial data. Use **Place missing** or **Go to item** to continue. Each completed instance needs a box, a nonempty mask or at least one point. **Export** writes a complete bundle after review. These checks cannot verify annotation accuracy.
+
+To resume, open the matching image first, then **Load**. A different grid or pixel fingerprint is rejected. Check that you chose the same series and any corrected copy. Loading can replace the current task. Save before loading, clearing a scene or closing Slicer. Changes in memory are not an automatic backup.
+
+<a id="keys"></a>
+## Keyboard shortcuts
+
+| While MedAnnotator is active | Action |
+| --- | --- |
+| B / V | Start a 2D / 3D box with the pointer over a slice. |
+| J / K or Alt+Right / Alt+Left | Next / previous instance. |
+| F | Fit while the pointer is over a slice. |
+| Esc | Cancel the current interaction. |
+| Backspace / Enter | Remove the last unfinished path vertex / finish the path. |
+| Alt+Z | Undo an annotation edit. Use mask history for segmentation. |
+| Alt+S / Alt+Q | Save a draft / review. |
+
+If a shortcut does nothing, finish the current tool and move the pointer out of the text editor and over a slice. For an issue report, reproduce on **Practice** and share the Slicer version and steps without patient data.

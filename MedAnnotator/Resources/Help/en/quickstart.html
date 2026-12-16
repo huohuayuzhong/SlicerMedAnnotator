@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file:; img-src 'self' file:; script-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Quick start · MedAnnotator</title>
+<link rel="stylesheet" href="../guide.css">
+<script src="../guide.js" defer></script>
+</head>
+<body id="top">
+<header><div><a class="brand" href="quickstart.html"><img src="../../Icons/MedAnnotator.png" width="32" height="32" alt=""> MedAnnotator</a>
+<nav><a href="quickstart.html" aria-current="page">Quick start</a> <a href="reference.html">Reference</a> <a href="format.html">File format</a></nav>
+<a id="language" href="../zh/quickstart.html" lang="zh">简体中文</a></div></header>
+<div class="layout"><aside>
+<div class="tools" hidden><input type="search" id="filter" placeholder="Filter sections" aria-label="Filter sections">
+<button type="button" id="print">Print</button></div>
+<nav id="contents"><a href="#mr">01 · Classify a whole MR series</a><a href="#box">02 · Draw two CT boxes with different attributes</a><a href="#drbox">03 · Mark a region on a single radiograph</a><a href="#mask">04 · Segment a CT target inside its box</a><a href="#points">05 · Place six landmarks and recover a missing point</a><a href="#axes">06 · Mark axes per instance and add a path</a><a href="#own">Move to your own images</a></nav>
+<p id="empty" hidden role="status">No matching sections</p>
+</aside>
+<main><h1>Six annotation tasks</h1>
+<p><strong>First run</strong> · Open <strong>MedAnnotator → Practice</strong>. Choose a numbered exercise. <strong>Start task</strong> creates a working copy, <strong>View example</strong> opens a completed result, and <strong>Steps</strong> opens the corresponding section here. The images are synthetic. Values in the exercises illustrate the controls and carry no clinical meaning.</p>
+<p>Keep the original image with its <strong>.medanno.zip</strong>. Use <strong>Save draft</strong> at any time. <strong>Review</strong> lists missing items. Use <strong>Go to item</strong> for missing fields or <strong>Place missing</strong> for points. Choose <strong>Export</strong> once the review passes. Save before you clear the scene or close Slicer.</p>
+<section id="mr"><h2>01 · Classify a whole MR series</h2>
+<ol>
+<li>Start <strong>MR image classification</strong>. The <strong>Image</strong> tab opens with the MR template. The fields describe this loaded volume as a whole.</li>
+<li>Set <strong>Finding</strong> to <strong>Uncertain</strong>, <strong>Sequence</strong> to <strong>T2WI</strong>, <strong>Region</strong> to <strong>Head and neck</strong> and <strong>Image quality</strong> to <strong>Usable</strong>. Leave <strong>Note</strong> empty or enter a short observation without identifiers.</li>
+<li>Click <strong>Review → Export</strong>. Keep the generated bundle and try <strong>Load</strong> on the same image.</li>
+</ol>
+<p><strong>Check</strong> · The image fields return with zero instances. A whole-image task needs no box. <a href="../../Examples/MR.medanno.zip">Example bundle</a> · <a href="../../Examples/MR.nrrd">Matching synthetic image</a></p>
+<p><img src="mr.png" alt="MR classification with the image fields filled" /></p>
+</section><section id="box"><h2>02 · Draw two CT boxes with different attributes</h2>
+<ol>
+<li>Start <strong>CT boxes and attributes</strong>, choose <strong>Lung</strong> and find the two bright spots near the middle slice. On <strong>Image</strong>, choose <strong>Target present</strong>.</li>
+<li>On <strong>Instances</strong>, choose <strong>Lung nodule</strong>, set <strong>Depth</strong> to <strong>20 mm</strong> and select <strong>3D box</strong>. Drag a rectangle around the larger spot. The initial depth is rounded to whole slices. Check its extent in the other views.</li>
+<li>For <strong>#01</strong>, set both <strong>Lobe</strong> and <strong>Density</strong> to <strong>Indeterminate</strong>. Try dragging a corner, then drag inside to move. <strong>Center</strong> finds the selected box, <strong>Handles</strong> switches editing on or off and <strong>Follow</strong> updates the other planes during a drag.</li>
+<li>Set <strong>New</strong> to <strong>Mass</strong>. Choose <strong>2D box</strong> and draw around the other spot. Set <strong>Lobe</strong> on <strong>#02</strong>. Type a note for this instance only. Select <strong>#01</strong> again to see its own values.</li>
+<li>Choose <strong>Review → Export</strong>. To fix a box without creating a third instance, choose it in the list and use <strong>Edit box</strong>.</li>
+</ol>
+<p><strong>Check</strong> · The list contains one 3D box and one single-slice box. Only the nodule requires a density. <a href="../../Examples/CTBoxes.medanno.zip">Example bundle</a></p>
+<p><img src="box.png" alt="Numbered CT boxes and linked slice controls" /></p>
+</section><section id="drbox"><h2>03 · Mark a region on a single radiograph</h2>
+<ol>
+<li>Start <strong>Single-frame radiograph detection</strong>. Use <strong>Single → Fit</strong> to see the full image.</li>
+<li>On <strong>Image</strong>, select <strong>Target present</strong> and <strong>Limbs</strong>. On <strong>Instances</strong>, choose <strong>Anatomy → 2D box</strong>.</li>
+<li>Drag around a circular knee marker. Adjust with a corner handle or <strong>Edit box</strong>. Add <strong>Side</strong> if appropriate. Click <strong>Review → Export</strong>.</li>
+</ol>
+<p><strong>Check</strong> · The box spans a single frame. Its exclusive K bounds in the file are 0 and 1. <a href="../../Examples/DRBox.medanno.zip">Example bundle</a></p>
+<p><img src="drbox.png" alt="One 2D box on the single-frame phantom" /></p>
+</section><section id="mask"><h2>04 · Segment a CT target inside its box</h2>
+<ol>
+<li>Start <strong>CT segmentation inside a box</strong>. Two boxes are already present. Select <strong>#01 → Center → Edit mask</strong>.</li>
+<li>Click <strong>Box threshold</strong>. For this phantom enter <strong>0</strong> and <strong>240</strong>. Click <strong>Apply now</strong> or choose <strong>Pick seed</strong> and click the bright center inside the box. This replaces the current instance’s entire mask.</li>
+<li>Scroll through adjacent slices. Refine with <strong>Paint</strong> and <strong>Erase</strong>. Try <strong>Undo mask</strong> and <strong>Redo</strong>, then <strong>Stop tool</strong>. Check <strong>Volume</strong> and optionally <strong>3D preview</strong>.</li>
+<li>Use <strong>Fit box to mask</strong> only if you want to replace the original box with the mask bounds. Review and export.</li>
+</ol>
+<p><strong>Check</strong> · Only #01 has a mask. #02 remains a box. Disable the preview if interaction slows. <a href="../../Examples/CT.medanno.zip">Example bundle</a></p>
+<p><img src="mask.png" alt="Mask on three planes and the on-demand surface preview" /></p>
+</section><section id="points"><h2>05 · Place six landmarks and recover a missing point</h2>
+<ol>
+<li>Start <strong>Radiograph landmarks and review</strong> and use <strong>Single → Fit</strong>. In <strong>Points</strong>, click <strong>Fill missing</strong> and follow the highlighted names in order. Click the center of each matching circle. Lines appear when both endpoints exist.</li>
+<li>Save your work. Back in <strong>Practice</strong>, select task 05 and choose <strong>Resume 5/6</strong>. Click <strong>Review</strong>. The dialog lists <strong>Right ankle center</strong>. Click <strong>Place missing</strong>.</li>
+<li>Click the missing circle center. To restart placement, use <strong>Fill missing</strong>. Drag a misplaced point or select <strong>Reposition</strong>. Confirm <strong>6/6</strong>, then export.</li>
+</ol>
+<p><strong>Check</strong> · The draft lists one missing point. The final result has six points and two connected chains. <a href="../../Examples/DRDraft.medanno.zip">Incomplete draft</a> · <a href="../../Examples/DR.medanno.zip">Completed bundle</a></p>
+<p><img src="points.png" alt="Six placed landmark centers with the two leg chains" /></p>
+</section><section id="axes"><h2>06 · Mark axes per instance and add a path</h2>
+<ol>
+<li>Start <strong>Long and short axes with a freehand path</strong>. Choose <strong>Target present</strong> on <strong>Image</strong>. Draw a <strong>Lesion</strong> box for each spot on <strong>Instances</strong>.</li>
+<li>Open <strong>Points</strong>. Choose <strong>#01</strong> in the scope list. Use <strong>Fill missing</strong> to mark the long-axis start and end, then the short-axis start and end. Repeat for <strong>#02</strong>. Each instance needs four points.</li>
+<li>Under <strong>Free paths</strong>, optionally name a path. Choose <strong>Start path</strong>, click at least two distinct vertices and right-click to finish. Scroll between clicks for a 3D path. Backspace removes the last pending vertex.</li>
+<li>Check both instances in turn and export. The path belongs to the image. Each pair of axes belongs to its own instance.</li>
+</ol>
+<p><strong>Check</strong> · Each instance shows <strong>4/4</strong>. The example has two sets of axes and one three-vertex path. <a href="../../Examples/Axes.medanno.zip">Example bundle</a></p>
+<p><img src="axes.png" alt="Instance-specific axes and the image-level path list" /></p>
+</section><section id="own"><h2>Move to your own images</h2>
+<p>Save your practice first. Select <strong>Open</strong> for a local grayscale file, or <strong>DICOM</strong> to import and load a series. Check the active image and template. Use <strong>Template → Edit template…</strong> to change fields and <strong>Save JSON</strong> to share a reusable definition. When resuming, open the same image before <strong>Load</strong>. If Slicer created a corrected copy, save that image separately and reopen the copy.</p>
+<p>See the <a href="reference.html">feature reference</a> for shortcuts and the <a href="format.html">bundle format</a> for parsers.</p>
+</section>
+<footer><a href="#top">Back to top</a><span>huangyechong@sensecare.com</span></footer>
+</main></div></body></html>
