@@ -410,10 +410,11 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
         self.status.styleSheet = "font-weight:600;" + ("color:#c27417;" if s.dirty else "")
         self.undo_button.enabled = bool(s.history)
         self.tabs.setTabText(self.INSTANCES, tr("Instances {0}", len(s.items)) if s.items else tr("Instances"))
-        required = [f for f in s.template["image_fields"] if f.get("required")]
-        unfilled = sum(f["id"] not in s.case["image_values"] for f in required)
+        if not s.items and s.point_fields():
+            self.status.text = state
+        unfilled = s.pending_image_fields()
         self.tabs.setTabText(self.IMAGE, tr("Image *") if unfilled else tr("Image"))
-        pending = sum(len(model.missing(*s.point_group(sid)))
+        pending = sum(len(s.point_missing(sid))
                       for sid in [None]+[obj["id"] for obj in s.items])
         self.tabs.setTabText(self.POINTS, tr("Points {0}", pending) if pending else tr("Points"))
 
@@ -436,6 +437,10 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
         mode = self.tools.mode
         self.draw2.checked, self.draw3.checked = mode == "box2", mode == "box3"
         self.place_button.checked = mode == "point"
+        if mode != "point":
+            self.armed_state = None
+            if self.session and not self.closing and hasattr(self, "status_buttons"):
+                self.update_status_buttons()
         self.curve_button.checked = mode == "curve"
         self.curve_button.text = tr("End path") if mode == "curve" else tr("Start path")
         self.curve_button.toolTip = (tr("Finish this path with at least two vertices.") if mode == "curve" else

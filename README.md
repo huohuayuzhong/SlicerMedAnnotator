@@ -4,6 +4,8 @@
 
 Label CT, MR and radiograph images with boxes, masks, landmarks and connected points. Use a bilingual [3D Slicer](https://www.slicer.org/) workbench to check required fields and export each task with its template.
 
+Templates can require a status for each landmark. A direct click records a visible location. Estimates keep their coordinates. Out-of-view and unlocatable landmarks keep an explicit decision without a coordinate. See the [status rules](docs/en/format.md).
+
 ![Two CT boxes with separate attributes and linked slice controls on a synthetic volume](MedAnnotator/Resources/Help/en/box.png)
 
 *Practice task 02. Selecting a box shows its own class and fields. The controls in each slice center the box, toggle editing and link the other planes during a drag.*
@@ -53,4 +55,4 @@ Please [report problems](https://github.com/huohuayuzhong/SlicerMedAnnotator/iss
 
 **Contact** · huangyechong@sensecare.com
 
-**License** · [Apache License 2.0](LICENSE.txt) · MedAnnotator 1.3.0
+**License** · [Apache License 2.0](LICENSE.txt) · MedAnnotator 1.4.0

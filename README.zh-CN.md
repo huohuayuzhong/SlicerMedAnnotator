@@ -4,6 +4,8 @@
 
 在 [3D Slicer](https://www.slicer.org/) 中为 CT、MR 和 DR 影像做全图分类、检测框、分割和关键点连线。中英文工作区可以逐个编辑实例属性，检查漏标，并将任务和模板一同导出。
 
+模板可为每个点启用状态。直接单击记为正常，估点保留坐标，视野外和无法定位只保留状态。详见[状态与坐标规则](docs/zh/format.md)。
+
 ![在合成 CT 上编辑两个检测框和各自的属性](MedAnnotator/Resources/Help/zh/box.png)
 
 *练习 02。选中不同的框，左侧会显示各自的类别和属性。切片窗右下角可以定位、隐藏控件，或在拖动时联动其他切面。*
@@ -53,4 +55,4 @@ MedAnnotator 用于本地研究标注，未加入遥测、在线推理、自动�
 
 **联系邮箱**　huangyechong@sensecare.com
 
-**开源协议**　[Apache License 2.0](LICENSE.txt) · MedAnnotator 1.3.0
+**开源协议**　[Apache License 2.0](LICENSE.txt) · MedAnnotator 1.4.0

@@ -105,6 +105,39 @@ python tools/read_annotation.py MedAnnotator/Resources/Examples/CT.medanno.zip -
 <li>全图关键点查 <code>template.landmarks.points</code>。实例关键点查可选的 <code>template.instance_landmarks.points</code>。点默认必标。分别读取每个范围内的 <code>edges</code> 点 ID 对，只连接两端都存在的点。不能跨实例连接同名点。</li>
 <li>自由线与模板点 ID 独立，包含 2 至 10,000 个顶点。请保留原始顺序。中英文界面都用相同的 ID 解析标签。类别颜色和窗宽窗位预设仅用于显示。</li>
 </ul>
+<p><strong>可选的点位状态约定（1.4 起）</strong>　仍使用 v1。仅当点的 <code>required</code> 为 <code>false</code>，且同一范围存在必填单选字段 <code>status_&lt;点ID&gt;</code>，选项 ID 恰为以下四项时启用。全图读取 <code>image_values</code>，实例读取对应 <code>values</code>。点位本身允许无坐标，每个状态字段占用同组 48 个属性名额中的一个。点 ID 最长 57 个字符。旧版显示普通字段，需手动设置并另行核查。</p>
+<table>
+<thead>
+<tr>
+<th>状态值</th>
+<th>同范围 points 中的坐标</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>visible</code></td>
+<td>必须有</td>
+<td>清楚，可直接定位</td>
+</tr>
+<tr>
+<td><code>estimated</code></td>
+<td>必须有</td>
+<td>根据可见线索估计</td>
+</tr>
+<tr>
+<td><code>out_of_fov</code></td>
+<td>键须省略</td>
+<td>确认目标在视野外</td>
+</tr>
+<tr>
+<td><code>unlocalizable</code></td>
+<td>键须省略</td>
+<td>缺少可靠定位依据</td>
+</tr>
+</tbody>
+</table>
+<p>草稿可以缺少状态。完成时逐点核对状态和坐标。无坐标时省略整个键，禁止填零或边界点。未启用的点仍按原 <code>required</code> 规则校验。</p>
 </section><section id="geometry"><h2>坐标、数组顺序与框的边界</h2>
 <p><strong>IJK 从 0 开始，整数坐标表示体素中心。NumPy 的数组顺序为 [K, J, I]。</strong> 单帧图像也保留长度为 1 的 K 维。使用包含方向、原点和间距的完整 4×4 矩阵。将 <code>image.ijk_to_ras</code> 左乘齐次列向量 <code>[i,j,k,1]</code>，得到单位为毫米的 RAS 坐标。转换为 LPS 时把 R、A 两个坐标取负。点坐标允许小数，范围可到体素边界，即 −0.5 至该轴长度减 0.5。长度为 1 的轴取 0。</p>
 <p><strong>框使用整数左闭右开区间</strong> <code>[min_ijk, max_ijk_exclusive)</code>。NumPy 切片写作 <code>array[k0:k1, j0:j1, i0:i1]</code>。体素尺寸为 <code>hi − lo</code>，中心为 <code>(lo + hi − 1) / 2</code>。物理外边界取 <code>lo − 0.5</code> 和 <code>hi − 0.5</code>。求世界坐标下的外接框前须先变换全部八个角点。调框界面从 1 起算且包含终点，对应的起点为 <code>lo + 1</code>，终点为 <code>hi</code>。</p>

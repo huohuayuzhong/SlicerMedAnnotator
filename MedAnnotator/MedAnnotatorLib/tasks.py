@@ -136,8 +136,8 @@ class Tasks:
         self.template_index = self.add_template(s.template)
         self.refresh_all()
         self.sync_volume_pick()
-        if s.template["landmarks"]["points"] and not s.template["image_fields"]:
-            self.tabs.currentIndex = self.POINTS
+        if s.template["landmarks"]["points"] and (not s.template["image_fields"] or s.point_fields()):
+            self.tabs.currentIndex = self.IMAGE if s.pending_image_fields() else self.POINTS
         elif self.tabs.currentIndex == self.MASKS and not s.items:
             self.tabs.currentIndex = self.INSTANCES
 
@@ -328,7 +328,8 @@ class Tasks:
             if self.session:
                 self.refresh_all()
                 if template["landmarks"]["points"]:
-                    self.tabs.currentIndex = self.POINTS
+                    needs_image = self.session.point_fields() and self.session.pending_image_fields()
+                    self.tabs.currentIndex = self.IMAGE if needs_image else self.POINTS
                 elif self.tabs.currentIndex == self.POINTS:
                     self.tabs.currentIndex = self.INSTANCES
                 self.hint(tr("Template selected  ·  ") + template_view(template)["name"])
@@ -460,7 +461,7 @@ class Tasks:
             self.go_missing(*missing[0][:2])
         elif answer:
             s = self.session
-            if any(f.get("required") and f["id"] not in s.case["image_values"] for f in s.template["image_fields"]):
+            if s.pending_image_fields():
                 self.tabs.currentIndex = self.IMAGE
             else:
                 self.tabs.currentIndex = self.INSTANCES

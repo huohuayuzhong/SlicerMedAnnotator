@@ -84,9 +84,23 @@ class Records(qt.QWidget):
                 self.table.setCurrentItem(item)
                 self.table.scrollToItem(item)
 
+    def linked_field(self, index):
+        if self.kind == "point" and hasattr(self, "status_table") and index >= 0:
+            pt = self.items[index]
+            return model.status_fields({"points": [pt]}, self.status_table.items).get(pt["id"])
+        return None
+
     def remove(self):
         i = self.current()
         if i >= 0:
+            field = self.linked_field(i)
+            if field:
+                self.status_table.items.remove(field)
+                self.status_table.refresh()
+            if self.kind == "point" and self.source is not None:
+                key = self.items[i]["id"]
+                self.source.items[:] = [edge for edge in self.source.items if key not in edge]
+                self.source.refresh()
             self.items.pop(i)
             self.refresh(max(0, i-1))
 
@@ -206,6 +220,20 @@ class Records(qt.QWidget):
         d.exec_()
 
     def store(self, index, value):
+        field = self.linked_field(index)
+        if field:
+            new_id = "status_" + value["id"]
+            require(len(new_id) <= 64 and all(f is field or f["id"] != new_id for f in self.status_table.items),
+                    tr("Use point IDs up to 57 characters without conflicting status fields."))
+            require(not value.get("required", True),
+                    tr("Remove its status field first to require a coordinate instead."))
+            field["id"] = new_id
+            field["name"] = value["name"]
+            self.status_table.refresh()
+        if self.kind == "point" and index >= 0 and self.source is not None:
+            old = self.items[index]["id"]
+            self.source.items[:] = [[value["id"] if key == old else key for key in edge]
+                                    for edge in self.source.items]
         if index < 0:
             index = len(self.items)
             self.items.append(value)
@@ -264,7 +292,11 @@ class TemplateEditor:
                 edges = Records(spec["edges"], "edge", 238, spec["points"])
                 pts.source = edges
                 pane.addLayout(row((pts, 1), (edges, 1), spacing=14))
-                pane.addLayout(row(None, button(tr("Link in order"), lambda e=edges: self.chain(e),
+                group = "image_fields" if key == "landmarks" else "instance_fields"
+                pts.status_table = self.tables[group]
+                enable = button(tr("Enable point status"), lambda scope=key: self.enable_states(scope),
+                                tip=tr("Add a required status per landmark. Two states allow no coordinate."))
+                pane.addLayout(row(enable, None, button(tr("Link in order"), lambda e=edges: self.chain(e),
                                                   tip=tr("Replace this group’s edges with links between consecutive points."))))
                 self.tables[key] = (pts, edges)
             else:
@@ -285,6 +317,24 @@ class TemplateEditor:
                             button(tr("Save JSON"), self.save, tip=tr("Save a validated template locally.")), None,
                             button(tr("Cancel"), self.dialog.reject), button(tr("Use template"), self.accept, PRIMARY,
                                                                   tr("Validate and use this template."))))
+
+    def enable_states(self, scope):
+        pts, _ = self.tables[scope]
+        table = pts.status_table
+        require(pts.items, tr("Add landmarks first."))
+        linked = model.status_fields({"points": pts.items}, table.items)
+        new = [p for p in pts.items if p["id"] not in linked]
+        require(len(table.items) + len(new) <= 48, tr("A group can have at most 48 fields including point statuses."))
+        existing = {f["id"] for f in table.items}
+        for p in new:
+            require(len(p["id"]) <= 57 and "status_" + p["id"] not in existing,
+                    tr("Use point IDs up to 57 characters without conflicting status fields."))
+        for p in new:
+            p["required"] = False
+            table.items.append(model.status_field(p))
+        table.refresh()
+        pts.refresh()
+        self.feedback.text = tr("Status required for each point. Out of view and Unlocatable have no coordinates.")
 
     @staticmethod
     def chain(edges):

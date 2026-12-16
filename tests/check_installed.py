@@ -26,6 +26,15 @@ def verify(log):
     MedAnnotatorTest().runTest()
     print("Slicer", slicer.app.applicationVersion, "MedAnnotator", __version__, "self-test OK", file=log)
     ui = module.widgetRepresentation().self().workbench
+    from MedAnnotatorLib.template_editor import TemplateEditor
+    sample = model.read_template(folder / "Resources" / "Templates" / "05_leg.json")
+    editor = TemplateEditor(sample)
+    editor.enable_states("landmarks")
+    with_states = editor.validate()
+    editor.dialog.deleteLater()
+    if len(model.status_fields(with_states["landmarks"], with_states["image_fields"])) != 6:
+        raise RuntimeError("The installed editor could not enable landmark status fields")
+    print("Installed point status editor OK", file=log)
     for lang in ("en", "zh"):
         if i18n.language() != lang:
             ui.toggle_language()

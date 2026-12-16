@@ -121,6 +121,173 @@ class WorkbenchTests(unittest.TestCase):
     def note(self, *args):
         print(*args, file=self.log)
 
+
+    def test_90_landmark_decisions_and_long_choices(self):
+        ui = self.ui
+        slicer.mrmlScene.Clear(0)
+        events()
+        ui.open_demo(False)
+        events()
+        base = template("leg")
+        base["image_fields"] = []
+        editor = TemplateEditor(base)
+        editor.enable_states("landmarks")
+        editor.enable_states("landmarks")
+        t = editor.validate()
+        keys = [p["id"] for p in t["landmarks"]["points"]]
+        self.assertEqual(len(t["image_fields"]), len(keys))
+        t["image_fields"].append(dict(id="tags", name="Tags", type="multi",
+                                     options=[dict(id=str(i), name=str(i)) for i in range(12)]))
+        self.assertTrue(ui.choose_template(t))
+        s = ui.session
+        self.assertEqual(len(s.point_missing()), 6)
+        self.assertEqual(set(ui.global_fields.controls), {"tags"})
+        def pick_tags(d):
+            for cb in slicer.util.findChildren(d, className="QCheckBox"):
+                if cb.text in ("1", "10"):
+                    cb.checked = True
+            d.accept()
+        self.respond(pick_tags)
+        ui.global_fields.controls["tags"].click()
+        self.assertEqual(s.point_values()["tags"], ["1", "10"])
+        self.respond(lambda d: d.reject())
+        ui.global_fields.controls["tags"].click()
+        self.assertEqual(s.point_values()["tags"], ["1", "10"])
+        self.assertTrue(ui.status_bar.visible)
+        ui.tools.connect()
+        sl = Slice(s)
+        ui.sequence_button.click()
+        sl.click([162, 760, 0])
+        self.assertEqual(s.point_values()["status_" + keys[0]], "visible")
+        ui.status_buttons["estimated"].click()
+        self.assertNotIn("status_" + keys[1], s.point_values())
+        sl.click([180, 440, 0])
+        self.assertEqual(s.point_values()["status_" + keys[1]], "estimated")
+        self.assertIn("?", s.nodes["points:image"].GetNthControlPointLabel(1))
+        self.assertTrue(ui.status_buttons["visible"].checked)
+        ui.status_buttons["out_of_fov"].click()
+        self.assertNotIn(keys[2], s.case["points"])
+        ui.status_buttons["unlocalizable"].click()
+        self.assertEqual(ui.point_key, keys[4])
+        sl.click([380, 440, 0])
+        sl.click([390, 105, 0])
+        self.assertFalse(ui.tools.mode)
+        self.assertTrue(ui.quality(), ui.message.text)
+        self.assertEqual(len(s.case["points"]), 4)
+        self.assertEqual(s.point_values()["status_" + keys[4]], "visible")
+        self.assertFalse(ui.point_omissions())
+        ui.refresh_points(None, keys[2])
+        self.assertFalse(ui.jump_point.enabled)
+        self.assertTrue(ui.clear_point.enabled)
+        ui.clear_point.click()
+        self.assertEqual([p["id"] for p in s.point_missing()], [keys[2]])
+        ui.undo()
+        self.assertEqual(s.point_values()["status_" + keys[2]], "out_of_fov")
+        ui.refresh_points(None, keys[1])
+        pos = s.case["points"][keys[1]][:]
+        ui.status_buttons["visible"].click()
+        self.assertEqual(s.case["points"][keys[1]], pos)
+        self.assertEqual(s.point_values()["status_" + keys[1]], "visible")
+        ui.undo()
+        sl.drag(pos, [pos[0]+8, pos[1]+7, 0])
+        self.assertNotEqual(s.case["points"][keys[1]], pos)
+        self.assertEqual(s.point_values()["status_" + keys[1]], "estimated")
+        s.save(self.path, True)
+        self.assertTrue(ui.load_path(self.path))
+        self.assertTrue(ui.quality())
+        self.assertEqual(ui.session.point_values()["status_" + keys[3]], "unlocalizable")
+        self.assertNotIn(keys[3], ui.session.case["points"])
+        ui.refresh_points(None, keys[1])
+        s = ui.session
+        original = s.case["points"][keys[1]][:]
+        node = s.nodes["points:image"]
+        node.SetNthControlPointPositionWorld(1, s.geometry.ras([-45, 54, 0]))
+        node.InvokeEvent(node.PointEndInteractionEvent)
+        self.assertEqual(s.case["points"][keys[1]], original)
+        self.assertTrue(ui.quality())
+        node.RemoveNthControlPoint(1)
+        self.assertNotIn("status_" + keys[1], s.point_values())
+        ui.undo()
+        self.assertEqual(s.point_values()["status_" + keys[1]], "estimated")
+        self.assertEqual(s.case["points"][keys[1]], original)
+        ui.refresh_points(None, keys[1])
+        self.respond(lambda d: d.reject())
+        ui.status_buttons["out_of_fov"].click()
+        self.assertEqual(s.case["points"][keys[1]], original)
+        self.assertTrue(ui.status_buttons["estimated"].checked)
+        self.respond(lambda d: self.click_button(d, "确认"))
+        ui.status_buttons["unlocalizable"].click()
+        self.assertNotIn(keys[1], s.case["points"])
+        self.assertEqual(s.point_values()["status_" + keys[1]], "unlocalizable")
+        ui.undo()
+        self.assertEqual(s.case["points"][keys[1]], original)
+        self.assertEqual(s.point_values()["status_" + keys[1]], "estimated")
+        editor.dialog.deleteLater()
+        slicer.mrmlScene.Clear(0)
+        events()
+
+    def test_92_point_status_per_instance(self):
+        ui = self.ui
+        slicer.mrmlScene.Clear(0)
+        events()
+        ui.open_demo(False)
+        events()
+        t = template("leg")
+        t["image_fields"] = [{"id": "phase", "name": "Phase", "type": "text", "required": True}]
+        t["instance_fields"] = []
+        t["instance_landmarks"] = {"points": [{"id": key, "name": key} for key in ("a", "b", "c")],
+                                   "edges": [["a", "b"], ["b", "c"]]}
+        t["landmarks"] = {"points": [{"id": "a", "name": "A"}], "edges": []}
+        editor = TemplateEditor(t)
+        editor.enable_states("landmarks")
+        editor.enable_states("instance_landmarks")
+        pts, edges = editor.tables["instance_landmarks"]
+        pts.store(1, {"id": "mid", "name": "Middle", "required": False})
+        self.assertEqual(edges.items, [["a", "mid"], ["mid", "c"]])
+        pts.refresh(2)
+        pts.remove()
+        self.assertEqual(edges.items, [["a", "mid"]])
+        task = editor.validate()
+        self.assertEqual([f["id"] for f in task["instance_fields"]], ["status_a", "status_mid"])
+        self.assertTrue(ui.choose_template(task))
+        self.assertEqual(ui.tabs.currentIndex, ui.IMAGE)
+        s = ui.session
+        s.set_value(None, "phase", "one")
+        self.assertFalse(s.pending_image_fields())
+        s.set_point(None, "a", None, "out_of_fov")
+        keys = []
+        for i in (10, 80):
+            box = {"min_ijk": [i, i, 0], "max_ijk_exclusive": [i+50, i+50, 1], "slice_axis": 2}
+            keys.append(s.add_instance(task["classes"][0]["id"], box)["id"])
+        first, second = keys
+        ui.tabs.currentIndex = ui.POINTS
+        s.select(first)
+        ui.refresh_points(first, "a")
+        self.assertTrue(ui.status_bar.visible)
+        ui.sequence_button.click()
+        ui.status_buttons["estimated"].click()
+        ui.commit_point([25, 35, 0])
+        ui.status_buttons["out_of_fov"].click()
+        self.assertEqual(s.point_values(first), {"status_a": "estimated", "status_mid": "out_of_fov"})
+        self.assertEqual(s.point_values(second), {})
+        self.assertEqual(s.point_values()["status_a"], "out_of_fov")
+        self.assertEqual(ui.point_omissions()[0][:2], (second, "a"))
+        s.select(second)
+        ui.refresh_points(second, "a")
+        ui.sequence_button.click()
+        ui.status_buttons["unlocalizable"].click()
+        ui.commit_point([101, 103, 0])
+        self.assertTrue(ui.quality(), ui.message.text)
+        self.assertEqual(s.point_values(second), {"status_a": "unlocalizable", "status_mid": "visible"})
+        s.save(self.path, True)
+        self.assertTrue(ui.load_path(self.path))
+        self.assertEqual(ui.session.point_values(first)["status_a"], "estimated")
+        self.assertEqual(ui.session.point_values(second)["status_mid"], "visible")
+        self.assertFalse(ui.point_omissions())
+        editor.dialog.deleteLater()
+        slicer.mrmlScene.Clear(0)
+        events()
+
     def test_01_slice_drag_select_edit(self):
         ui = self.ui
         ui.open_demo(True)

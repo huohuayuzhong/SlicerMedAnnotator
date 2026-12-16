@@ -1,4 +1,4 @@
-# Testing MedAnnotator 1.3.0
+# Testing MedAnnotator 1.4.0
 
 [中文](../zh/testing.md) · [Installation](../../README.md) · [Contribution guide](../../CONTRIBUTING.md)
 
@@ -8,10 +8,10 @@ The following results were obtained on Windows x64 with the named builds. The in
 
 | Environment | Result | Scope |
 | --- | --- | --- |
-| Python 3.13 | 29 passed | Geometry, templates, masks, bundle validation, paired images, malformed inputs, language separation, documentation examples and links |
-| Slicer 5.10.0 | 37 passed, 1 optional skip | Scripted module, native tools and off-screen GUI |
-| Slicer 5.12.4 | 37 passed, 1 optional skip | Recommended stable version, same suite |
-| Slicer 5.13.0 preview, 2026-12-13 | 37 passed, 1 optional skip | Qt 6 and PythonQt, same suite on this build only |
+| Python 3.13 | 32 passed | Geometry, templates, masks, landmark states, bundle validation, paired images, malformed inputs, language separation, documentation examples and links |
+| Slicer 5.10.0 | 39 passed, 1 optional skip | Scripted module, native tools and off-screen GUI |
+| Slicer 5.12.4 | 39 passed, 1 optional skip | Recommended stable version, same suite |
+| Slicer 5.13.0 preview, 2026-12-13 | 39 passed, 1 optional skip | Qt 6 and PythonQt, same suite on this build only |
 
 The skipped test is an opt-in local image check. No local study is required for the public suite. The radiograph test generates a single-frame DICOM. The module’s self-test can also run within Slicer. Automated checks do not establish annotation quality or clinical accuracy. macOS, Linux, other builds, real-world device diversity and low-end hardware performance remain unverified locally.
 
@@ -48,5 +48,7 @@ The first command logs to `.work/slicer-results.txt`. The optional `-Headless` s
 - Put the resulting path from `module-path.txt` in `MEDANNOTATOR_INSTALLED_DIR` and pass it as `--additional-module-paths` in another isolated test process. Use `tests/check_installed.py` as the script and inspect `installed-result.txt`. This verifies that the installed code, help pages and exercises work without the source tree on the module path.
 
 ## Manual acceptance
+
+In the template editor, enable point status on an image or instance point group. Record all four states. Confirm that the next click after an estimate starts in visible mode. Cancel and then confirm a change that removes a coordinate. Undo it and check the label. Save and reload a complete bundle. Check that an unresolved point blocks completion, that an out-of-view point has no coordinate, and that the same point name on different instances has independent values.
 
 In each language try the [six tasks](quickstart.md). Check overlap selection, move and resize, Center, Handles and Follow in all three views, mask undo, a missing landmark, a draft reload and one completed export. Confirm the paired source is unchanged. Confirm a different image is rejected. The [file format guide](format.md#fixtures) lists the expected counts.

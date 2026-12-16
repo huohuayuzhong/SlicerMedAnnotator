@@ -69,6 +69,10 @@ For a lightweight workflow start with boxes, limit thresholding to a box and lea
 
 On **Points** choose the image or an instance. **Fill missing** walks through missing required points in template order. Use **Place point** for optional points and **Reposition** or dragging for corrections. **Clear** removes the selected point. **Center** finds a placed point. **Check points** reports missing landmarks across scopes. The template connects pairs when both endpoints exist.
 
+**Point status** is opt-in. In the template editor, choose **Enable point status** on either points tab. During **Fill missing**, click directly for visible landmarks. Choose **Estimate** before clicking an inferred location. A question mark identifies an estimate. Each new point starts in visible mode. **Out of view** and **Unlocatable** record a decision without a coordinate and advance the sequence. Stop placement to reclassify an existing point. Removing a coordinate requires confirmation. Undo restores both location and status. Clear returns the point to pending. The progress indicator separates reviewed and placed counts.
+
+Fields with more than eight checkbox options open in a separate picker. Confirm to apply changes. Hover over the button to review the selection.
+
 **Free paths** are image-level polylines. Name one if needed, click **Start path**, then click the vertices, changing slices as needed. Backspace removes the latest pending vertex. Finish with right-click or Enter. Escape discards an unfinished line. Drag placed vertices to adjust, or choose a path to center or delete. Paths do not satisfy required template points.
 
 <a id="templates"></a>

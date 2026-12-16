@@ -394,5 +394,74 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(len(dr.case["template"]["landmarks"]["edges"]),4)
 
 
+class PointStatusTests(unittest.TestCase):
+    def make_case(self):
+        t = template("leg")
+        t["image_fields"] = []
+        for p in t["landmarks"]["points"]:
+            p["required"] = False
+            t["image_fields"].append(model.status_field(p))
+        a = np.zeros((1, 10, 12), dtype=np.uint16)
+        image = Geometry([12, 10, 1], np.eye(4)).describe(a)
+        return model.new_case(t, image)
+
+    def test_status_coordinate_contract(self):
+        c = self.make_case()
+        self.assertTrue(model.review(c))
+        for f in c["template"]["image_fields"]:
+            c["image_values"][f["id"]] = "unlocalizable"
+        self.assertFalse(model.review(c))
+        for state in model.POINT_STATES:
+            c["image_values"]["status_lh"] = state
+            c["points"].clear()
+            self.assertEqual(bool(model.review(c)), state in model.LOCATED)
+            c["points"]["lh"] = [0, 0, 0]
+            self.assertEqual(bool(model.review(c)), state not in model.LOCATED)
+        c["image_values"].pop("status_lh")
+        self.assertTrue(model.review(c))
+
+    def test_draft_and_final_bundle(self):
+        c = self.make_case()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "points.medanno.zip"
+            bundle.write_bundle(path, c, None)
+            with self.assertRaises(model.ValidationError):
+                bundle.write_bundle(path, c, None, True)
+            with bundle.Bundle(path) as reader:
+                self.assertEqual(reader.case, c)
+                self.assertTrue(reader.issues)
+            for f in c["template"]["image_fields"]:
+                c["image_values"][f["id"]] = "out_of_fov"
+            c["image_values"]["status_rk"] = "estimated"
+            c["points"]["rk"] = [2, 3, 0]
+            bundle.write_bundle(path, c, None, True)
+            with bundle.Bundle(path) as reader:
+                self.assertFalse(reader.issues)
+                self.assertEqual(reader.case["points"], c["points"])
+                self.assertEqual(reader.case["image_values"], c["image_values"])
+
+    def test_convention_is_opt_in_and_scoped(self):
+        c = self.make_case()
+        t = c["template"]
+        t["image_fields"][0]["required"] = False
+        t["image_fields"][1]["options"].pop()
+        t["landmarks"]["points"][2]["required"] = True
+        linked = model.status_fields(t["landmarks"], t["image_fields"])
+        self.assertEqual(len(linked), 3)
+        t["instance_fields"] = t.pop("image_fields")
+        t["instance_landmarks"] = t.pop("landmarks")
+        t["image_fields"], t["landmarks"] = [], {"points": [], "edges": []}
+        obj = model.new_instance(c, t["classes"][0]["id"],
+                                 {"min_ijk": [0,0,0], "max_ijk_exclusive": [3,3,1], "slice_axis": 2})
+        c["instances"].append(obj)
+        self.assertTrue(model.review(c))
+        obj["points"]["la"] = [5, 5, 0]
+        obj["values"].update({f["id"]: "visible" for f in t["instance_fields"][:3]})
+        obj["values"].update({f["id"]: "out_of_fov" for f in t["instance_fields"][3:]})
+        self.assertFalse(model.review(c))
+        obj["points"]["ra"] = [1, 2, 0]
+        self.assertTrue(model.review(c))
+
+
 if __name__ == "__main__":
     unittest.main()

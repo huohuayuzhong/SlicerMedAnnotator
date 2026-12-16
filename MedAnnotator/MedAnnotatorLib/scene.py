@@ -371,6 +371,8 @@ class Session(Guides):
             return
         self.remember()
         model.change_class(self.template, obj, class_id)
+        if obj["points"]:
+            self._sync_points(sid)
         self.style_instance(obj)
         self.changed("instances")
 

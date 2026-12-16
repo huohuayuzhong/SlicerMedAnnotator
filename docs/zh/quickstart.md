@@ -58,6 +58,8 @@
 2. 保存当前练习。再到 **练习** 中选第 05 项，点 **从 5/6 继续**。点 **质检**，弹窗会提示缺少 **右踝中心**。点 **开始补标**。
 3. 在缺失的圆心处单击。若中途取消了放点，可再点 **连续补标**。点放偏了可以拖动或选 **重新标点**。核对 **6/6** 后导出。
 
+若模板启用了逐点状态，清楚时直接点，可估时先选估点，视野外和无法定位只需选状态。详见[操作说明](reference.md)。
+
 **核对结果**　草稿有一处漏标，补齐后两条连线均完整。[缺一点的草稿](../../MedAnnotator/Resources/Examples/DRDraft.medanno.zip) · [完整示例](../../MedAnnotator/Resources/Examples/DR.medanno.zip)
 
 ![六个关键点与双下肢自动连线](../../MedAnnotator/Resources/Help/zh/points.png)

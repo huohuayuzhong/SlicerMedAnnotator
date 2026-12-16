@@ -26,6 +26,21 @@ class PointPanel:
         self.jump_point = button(tr("Center"), self.locate_point, tip=tr("Jump to the selected landmark."))
         self.clear_point = button(tr("Clear"), self.delete_point, DANGER, tr("Remove the coordinates so you can place this landmark again."))
         pane.addLayout(row((self.sequence_button, 1), (self.place_button, 1), self.jump_point, self.clear_point))
+        self.armed_state = None
+        self.status_bar = qt.QWidget()
+        self.status_row = layout(self.status_bar, horizontal=True, spacing=3)
+        self.status_buttons = {}
+        tips = (tr("Place a visible point or mark the current coordinate visible."),
+                tr("Click an estimated position or flag an existing point as estimated."),
+                tr("The target is outside the field of view. No coordinate."),
+                tr("The target cannot be located reliably. No coordinate."))
+        for code, tip in zip(model.POINT_STATES, tips):
+            b = button("", lambda state=code: self.choose_state(state), tip=tip, checkable=True)
+            b.setSizePolicy(qt.QSizePolicy.Ignored, qt.QSizePolicy.Fixed)
+            self.status_buttons[code] = b
+            self.status_row.addWidget(b, 1)
+        self.status_bar.hide()
+        pane.addWidget(self.status_bar)
         self.guide_toggle = qt.QCheckBox(tr("Show landmarks and paths"))
         self.guide_toggle.toolTip = tr("Toggle points and lines without clearing their coordinates.")
         self.guide_toggle.checked = True
@@ -97,10 +112,18 @@ class PointPanel:
         sid = self.scope()
         spec, marked = s.point_group(sid)
         schema = spec["points"]
-        required = [p for p in schema if p.get("required", True)]
-        miss = model.missing(spec, marked)
+        linked = s.point_fields(sid)
+        values = s.point_values(sid)
+        required = [p for p in schema if p.get("required", True) or p["id"] in linked]
+        miss = s.point_missing(sid)
         self.point_progress.text = (tr("Required {0} / {1}", len(required)-len(miss), len(required)) if required
                                     else tr("Placed {0} / {1}", len(marked), len(schema)))
+        if linked:
+            self.point_progress.text = tr("Reviewed {0}/{1} · {2} placed", len(required) - len(miss), len(required), len(marked))
+        all_linked = bool(linked) and len(linked) == len(schema)
+        self.points_tree.setColumnHidden(1, all_linked)
+        self.points_tree.headerItem().setText(2, tr("Status") if all_linked else tr("Progress"))
+        self.points_tree.setFixedHeight(245 if linked else 175)
         self.points_tree.visible = bool(schema)
         self.no_points.visible = not schema
         self.no_points.text = (tr("This template uses instance landmarks. Create an object on the Instances tab first.")
@@ -116,6 +139,16 @@ class PointPanel:
                 item = qt.QTreeWidgetItem([f"P{i+1}   {p['name']}", tr("Required") if p.get("required", True) else tr("Optional"),
                                            tr("Placed") if exists else tr("Pending")])
                 item.setForeground(2, qt.QBrush(qt.QColor("#18a38b" if exists else "#c77826")))
+                if p["id"] in linked:
+                    field = linked[p["id"]]
+                    state = values.get(field["id"])
+                    names = {o["id"]: o["name"] for o in field["options"]}
+                    item.setText(1, tr("Status"))
+                    item.setText(2, names.get(state, tr("Pending")) if p not in miss or not state else tr("Check"))
+                    tone = {"visible": "#18a38b", "estimated": "#b37b14",
+                            "out_of_fov": "#5487c5", "unlocalizable": "#9473ba"}
+                    item.setForeground(2, qt.QBrush(qt.QColor("#c77826" if p in miss else tone[state])))
+                    item.setToolTip(2, p["id"] + " · " + item.text(2))
                 if exists:
                     item.setToolTip(0, "IJK  " + ", ".join(f"{q:.2f}" for q in marked[p["id"]]))
                 self.points_tree.addTopLevelItem(item)
@@ -151,8 +184,60 @@ class PointPanel:
         p = self.active_point()
         done = bool(p and p["id"] in self.session.point_group(self.scope())[1])
         self.jump_point.enabled = self.clear_point.enabled = done
+        if p and p["id"] in self.session.point_fields(self.scope()):
+            key = self.session.point_fields(self.scope())[p["id"]]["id"]
+            self.clear_point.enabled = done or key in self.session.point_values(self.scope())
+            self.clear_point.toolTip = tr("Clear the decision and coordinate. Mark the point pending again.")
+        else:
+            self.clear_point.toolTip = tr("Remove the coordinates so you can place this landmark again.")
+        self.update_status_buttons()
         self.place_button.text = tr("Reposition") if done else tr("Place point")
         self.place_button.toolTip = tr("Click a slice to move this landmark.") if done else tr("Click a slice to place the selected landmark.")
+
+    def update_status_buttons(self):
+        p = self.active_point()
+        sid = self.scope()
+        field = self.session.point_fields(sid).get(p["id"]) if p else None
+        self.status_bar.visible = bool(field)
+        if not field:
+            return
+        current = self.session.point_values(sid).get(field["id"])
+        if self.tools.mode == "point" and self.point_key == p["id"] and self.point_sid == sid:
+            current = self.armed_state
+        names = {o["id"]: o["name"] for o in field["options"]}
+        for i, (code, b) in enumerate(self.status_buttons.items()):
+            b.text = names[code]
+            b.checked = code == current
+            self.status_row.setStretch(i, max(62, b.sizeHint.width()))
+
+    def choose_state(self, state):
+        p, sid, s = self.active_point(), self.scope(), self.session
+        if not p or p["id"] not in s.point_fields(sid):
+            return
+        key = p["id"]
+        pos = s.point_group(sid)[1].get(key)
+        placing = self.tools.mode == "point" and (self.point_sid, self.point_key) == (sid, key)
+        try:
+            if state in model.LOCATED:
+                if pos is not None and not placing:
+                    s.set_point(sid, key, pos, state)
+                    self.hint(tr("Status updated. The position has not moved."))
+                else:
+                    if not placing:
+                        self.start_point()
+                    self.armed_state = state
+                    self.hint(tr("Click to place {0} ({1})", p["name"], self.status_buttons[state].text))
+                return
+            if pos is not None and not confirm(tr("Remove the coordinate?"),
+                    tr("Mark {0} as {1} and remove its coordinate? You can undo this change.", p["name"], self.status_buttons[state].text),
+                    tr("Confirm")):
+                return
+            if not placing:
+                self.tools.cancel()
+            s.set_point(sid, key, None, state)
+            self.after_point(sid, key, placing and self.series)
+        finally:
+            self.update_status_buttons()
 
     def start_point(self, series=False):
         self.require_session()
@@ -163,30 +248,37 @@ class PointPanel:
         self.ensure_guides()
         self.series, self.point_sid, self.point_key = series, sid, p["id"]
         self.tools.start("point")
+        field = self.session.point_fields(sid).get(p["id"])
+        current = self.session.point_values(sid).get(field["id"]) if field else None
+        self.armed_state = (current if current in model.LOCATED else "visible") if field else None
+        self.update_status_buttons()
         self.hint(tr("Click to place “{0}”  ·  Right-click to cancel", p['name']))
 
     def start_series(self):
         sid = self.scope()
-        spec, marked = self.session.point_group(sid)
-        missing = model.missing(spec, marked)
-        require(missing, tr("All required points in this group are placed"))
+        missing = self.session.point_missing(sid)
+        require(missing, tr("All required landmarks in this group are complete"))
         self.refresh_points(sid, missing[0]["id"])
         self.start_point(True)
 
     def commit_point(self, pos):
         s, sid = self.session, self.point_sid
         key = self.point_key
-        s.set_point(sid, key, pos)
-        missing = model.missing(*s.point_group(sid))
-        if self.series and missing:
+        s.set_point(sid, key, pos, self.armed_state)
+        self.after_point(sid, key, self.series)
+
+    def after_point(self, sid, key, series):
+        missing = self.session.point_missing(sid)
+        if series and missing:
             next_pt = missing[0]
             self.point_key = next_pt["id"]
+            self.armed_state = "visible" if self.point_key in self.session.point_fields(sid) else None
             self.refresh_points(sid, self.point_key)
             self.hint(tr("Next “{0}”  ·  {1} required points left", next_pt['name'], len(missing)))
         else:
             self.tools.cancel()
             self.refresh_points(sid, key)
-            self.hint(tr("Required landmarks complete") if not missing else tr("Point added. {0} required points left.", len(missing)))
+            self.hint(tr("Required landmarks complete") if not missing else tr("Recorded. {0} required points left.", len(missing)))
 
     def locate_point(self):
         p = self.active_point()
@@ -203,8 +295,7 @@ class PointPanel:
         s = self.session
         result = []
         for sid in [None] + [obj["id"] for obj in s.items]:
-            spec, points = s.point_group(sid)
-            miss = model.missing(spec, points)
+            miss = s.point_missing(sid)
             if miss:
                 name = model.caption(s.template, s.instance(sid)) if sid else tr("Image")
                 result.append((sid, miss[0]["id"], name + " · " + tr(", ").join(p["name"] for p in miss)))
@@ -226,7 +317,7 @@ class PointPanel:
         self.session.sync()
         missing = self.point_omissions()
         if not missing:
-            self.hint(tr("All required points have been placed"))
+            self.hint(tr("All required landmarks are complete"))
         elif confirm(tr("Missing landmarks"), tr("These landmarks are still required\n\n") + "\n".join(m[2] for m in missing),
                      tr("Place missing"), tr("Later")):
             self.go_missing(*missing[0][:2])

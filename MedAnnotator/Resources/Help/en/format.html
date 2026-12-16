@@ -105,6 +105,39 @@ python tools/read_annotation.py MedAnnotator/Resources/Examples/CT.medanno.zip -
 <li>Image points refer to <code>template.landmarks.points</code>. Instance points use <code>template.instance_landmarks.points</code> when present. Points default to required. Use each scope’s <code>edges</code> array of ID pairs, retaining only pairs whose endpoints exist in that scope. Do not connect landmarks across instances.</li>
 <li>Polylines are independent of landmark IDs and contain 2–10,000 vertices. Preserve order. Resolve display labels using IDs, independently of the current interface language. Class colors and window presets are presentation settings.</li>
 </ul>
+<p><strong>Optional landmark status convention (1.4+)</strong> uses the existing v1 format. A point opts in only when <code>required</code> is <code>false</code> and its scope has a required single-choice field named <code>status_&lt;point ID&gt;</code> with exactly these four option IDs. Read <code>image_values</code> for image points and the instance’s <code>values</code> for instance points. Each status occupies one of the 48 fields per scope. The point ID can contain up to 57 characters. Older clients expose ordinary fields and require manual cross-checks.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Coordinate in the same scope’s points map</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>visible</code></td>
+<td>Required</td>
+<td>Directly localized</td>
+</tr>
+<tr>
+<td><code>estimated</code></td>
+<td>Required</td>
+<td>Inferred from visible cues</td>
+</tr>
+<tr>
+<td><code>out_of_fov</code></td>
+<td>Omit key</td>
+<td>Confirmed outside the field of view</td>
+</tr>
+<tr>
+<td><code>unlocalizable</code></td>
+<td>Omit key</td>
+<td>Insufficient evidence to place the point</td>
+</tr>
+</tbody>
+</table>
+<p>A missing status is pending and allowed in a draft. Completion checks every decision against coordinate presence. Omit the coordinate key entirely for unplaced landmarks. Avoid zero or border placeholders. Other landmarks keep their existing <code>required</code> rules.</p>
 </section><section id="geometry"><h2>Coordinates and box math</h2>
 <p><strong>IJK uses zero-based voxel centers. NumPy uses [K, J, I].</strong> Single-frame data retains a K dimension of one. Use the full 4×4 matrix, including orientation, origin and spacing. Multiply the homogeneous column vector <code>[i,j,k,1]</code> by <code>image.ijk_to_ras</code> to obtain RAS in mm. For LPS, negate the first two RAS components. Coordinates can be fractional and extend to the voxel edges from −0.5 through size − 0.5. A singleton axis uses 0.</p>
 <p><strong>Boxes use integer half-open intervals</strong> <code>[min_ijk, max_ijk_exclusive)</code> on each axis. In NumPy use <code>array[k0:k1, j0:j1, i0:i1]</code>. Size is <code>hi − lo</code>, center is <code>(lo + hi − 1) / 2</code>. Physical corners use <code>lo − 0.5</code> and <code>hi − 0.5</code>. Transform all eight corners before computing world bounds. The editor uses inclusive one-based bounds, so its start is <code>lo + 1</code> and its end is <code>hi</code>.</p>

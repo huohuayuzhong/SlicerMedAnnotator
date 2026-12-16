@@ -58,6 +58,8 @@ Keep the original image with its **.medanno.zip**. Use **Save draft** at any tim
 2. Save your work. Back in **Practice**, select task 05 and choose **Resume 5/6**. Click **Review**. The dialog lists **Right ankle center**. Click **Place missing**.
 3. Click the missing circle center. To restart placement, use **Fill missing**. Drag a misplaced point or select **Reposition**. Confirm **6/6**, then export.
 
+When your template has **point status** enabled, you can flag an estimate before placing it or choose **Out of view** or **Unlocatable** without clicking the image. [See all four states](reference.md).
+
 **Check** · The draft lists one missing point. The final result has six points and two connected chains. [Incomplete draft](../../MedAnnotator/Resources/Examples/DRDraft.medanno.zip) · [Completed bundle](../../MedAnnotator/Resources/Examples/DR.medanno.zip)
 
 ![Six placed landmark centers with the two leg chains](../../MedAnnotator/Resources/Help/en/points.png)

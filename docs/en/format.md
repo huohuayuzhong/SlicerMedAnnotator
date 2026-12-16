@@ -66,6 +66,17 @@ Use `id`, a unique 32-character lowercase hexadecimal string, to join annotation
 - Image points refer to `template.landmarks.points`. Instance points use `template.instance_landmarks.points` when present. Points default to required. Use each scope’s `edges` array of ID pairs, retaining only pairs whose endpoints exist in that scope. Do not connect landmarks across instances.
 - Polylines are independent of landmark IDs and contain 2–10,000 vertices. Preserve order. Resolve display labels using IDs, independently of the current interface language. Class colors and window presets are presentation settings.
 
+**Optional landmark status convention (1.4+)** uses the existing v1 format. A point opts in only when `required` is `false` and its scope has a required single-choice field named `status_<point ID>` with exactly these four option IDs. Read `image_values` for image points and the instance’s `values` for instance points. Each status occupies one of the 48 fields per scope. The point ID can contain up to 57 characters. Older clients expose ordinary fields and require manual cross-checks.
+
+| Status | Coordinate in the same scope’s points map | Meaning |
+| --- | --- | --- |
+| `visible` | Required | Directly localized |
+| `estimated` | Required | Inferred from visible cues |
+| `out_of_fov` | Omit key | Confirmed outside the field of view |
+| `unlocalizable` | Omit key | Insufficient evidence to place the point |
+
+A missing status is pending and allowed in a draft. Completion checks every decision against coordinate presence. Omit the coordinate key entirely for unplaced landmarks. Avoid zero or border placeholders. Other landmarks keep their existing `required` rules.
+
 <a id="geometry"></a>
 ## Coordinates and box math
 

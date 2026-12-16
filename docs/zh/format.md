@@ -66,6 +66,17 @@ python tools/read_annotation.py MedAnnotator/Resources/Examples/CT.medanno.zip -
 - 全图关键点查 `template.landmarks.points`。实例关键点查可选的 `template.instance_landmarks.points`。点默认必标。分别读取每个范围内的 `edges` 点 ID 对，只连接两端都存在的点。不能跨实例连接同名点。
 - 自由线与模板点 ID 独立，包含 2 至 10,000 个顶点。请保留原始顺序。中英文界面都用相同的 ID 解析标签。类别颜色和窗宽窗位预设仅用于显示。
 
+**可选的点位状态约定（1.4 起）**　仍使用 v1。仅当点的 `required` 为 `false`，且同一范围存在必填单选字段 `status_<点ID>`，选项 ID 恰为以下四项时启用。全图读取 `image_values`，实例读取对应 `values`。点位本身允许无坐标，每个状态字段占用同组 48 个属性名额中的一个。点 ID 最长 57 个字符。旧版显示普通字段，需手动设置并另行核查。
+
+| 状态值 | 同范围 points 中的坐标 | 含义 |
+| --- | --- | --- |
+| `visible` | 必须有 | 清楚，可直接定位 |
+| `estimated` | 必须有 | 根据可见线索估计 |
+| `out_of_fov` | 键须省略 | 确认目标在视野外 |
+| `unlocalizable` | 键须省略 | 缺少可靠定位依据 |
+
+草稿可以缺少状态。完成时逐点核对状态和坐标。无坐标时省略整个键，禁止填零或边界点。未启用的点仍按原 `required` 规则校验。
+
 <a id="geometry"></a>
 ## 坐标、数组顺序与框的边界
 

@@ -211,12 +211,12 @@ def parse_number(text, field):
     return _number(number, field["name"], field.get("min", -1e12), field.get("max", 1e12))
 
 
-def _values(fields, values, prefix, issues):
+def _values(fields, values, prefix, issues, linked=()):
     _shape(values, (), [f["id"] for f in fields], prefix)
     for f in fields:
         key, name = f["id"], prefix + " · " + f["name"]
         if key not in values:
-            if f.get("required", False):
+            if f.get("required", False) and key not in linked:
                 issues.append(name + tr(" is missing"))
             continue
         val = values[key]
@@ -278,15 +278,57 @@ def validate_position(pos, size):
     return pos
 
 
-def missing(spec, points):
-    return [p for p in spec["points"] if p.get("required", True) and p["id"] not in points]
+# Optional v1 convention. Only this exact field/point pairing opts in.
+POINT_STATES = ("visible", "estimated", "out_of_fov", "unlocalizable")
+LOCATED = POINT_STATES[:2]
 
 
-def _points(spec, points, size, prefix, issues):
+def status_fields(spec, fields):
+    optional = {"status_" + p["id"]: p["id"] for p in spec["points"] if not p.get("required", True)}
+    return {optional[f["id"]]: f for f in fields if f["id"] in optional and
+            f["type"] == "choice" and f.get("required") and
+            {o["id"] for o in f["options"]} == set(POINT_STATES)}
+
+
+def status_field(point):
+    labels = (tr("Visible"), tr("Estimate"), tr("Out of view"), tr("Unlocatable"))
+    return {"id": "status_" + point["id"], "name": point["name"], "type": "choice",
+            "required": True, "options": [{"id": k, "name": v} for k, v in zip(POINT_STATES, labels)]}
+
+
+def missing(spec, points, linked=None, values=None):
+    """Include both unresolved states and inconsistent state/coordinate pairs."""
+    result = []
+    for p in spec["points"]:
+        key = p["id"]
+        if linked and key in linked:
+            state = (values or {}).get(linked[key]["id"])
+            if state not in POINT_STATES or (state in LOCATED) != (key in points):
+                result.append(p)
+        elif p.get("required", True) and key not in points:
+            result.append(p)
+    return result
+
+
+def _points(spec, points, size, prefix, issues, fields, values):
+    linked = status_fields(spec, fields)
+    _values(fields, values, prefix, issues, {f["id"] for f in linked.values()})
     _shape(points, (), [p["id"] for p in spec["points"]], prefix)
     for pos in points.values():
         validate_position(pos, size)
-    names = [p["name"] for p in missing(spec, points)]
+    names = []
+    for p in missing(spec, points, linked, values):
+        key = p["id"]
+        if key not in linked:
+            names.append(p["name"])
+            continue
+        state = values.get(linked[key]["id"])
+        if not state:
+            names.append(p["name"])
+        else:
+            reason = (tr("Place the point or change its status") if state in LOCATED else
+                      tr("Clear the coordinate or change its status"))
+            issues.append(prefix + " · " + p["name"] + " · " + reason)
     if names:
         issues.append(prefix + tr(" · Missing landmarks — ") + tr(", ").join(names))
 
@@ -313,8 +355,8 @@ def review(case):
     t = template_view(validate_template(case["template"]))
     size = validate_image(case["image"])
     issues = []
-    _points(t["landmarks"], case["points"], size, tr("Image"), issues)
-    _values(t["image_fields"], case["image_values"], tr("Image"), issues)
+    _points(t["landmarks"], case["points"], size, tr("Image"), issues,
+            t["image_fields"], case["image_values"])
     seen, numbers = set(), set()
     for obj in _items(case["instances"], tr("Annotation instances"), MAX_INSTANCES):
         _shape(obj, ("id", "number", "class_id", "name", "values", "box", "points", "mask"), (), tr("Instances"))
@@ -327,8 +369,8 @@ def review(case):
         _text(obj["name"], tr("Instance name"), 80, True)
         class_info(t, obj["class_id"])
         prefix = caption(t, obj)
-        _points(t.get("instance_landmarks", EMPTY_LANDMARKS), obj["points"], size, prefix, issues)
-        _values(applicable_fields(t, obj["class_id"]), obj["values"], prefix, issues)
+        _points(t.get("instance_landmarks", EMPTY_LANDMARKS), obj["points"], size, prefix, issues,
+                applicable_fields(t, obj["class_id"]), obj["values"])
         if obj["box"] is not None:
             validate_box(obj["box"], size)
         if obj["mask"] is not None:

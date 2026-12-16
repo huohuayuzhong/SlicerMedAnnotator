@@ -295,6 +295,8 @@ class Fields(qt.QWidget):
             values, schema = obj["values"], model.applicable_fields(template_view(session.template), obj["class_id"])
         else:
             values, schema = session.case["image_values"], template_view(session.template)["image_fields"]
+        linked = {f["id"] for f in session.point_fields(sid).values()}
+        schema = [f for f in schema if f["id"] not in linked]
         for f in schema:
             self._field(session, sid, f, values.get(f["id"]))
         if not schema:
@@ -304,7 +306,7 @@ class Fields(qt.QWidget):
     def _field(self, session, sid, f, selected):
         key = f["id"]
         title = label(f["name"] + (" *" if f.get("required") else ""))
-        title.setMinimumWidth(72)
+        title.setMinimumWidth(min(110, max(72, qt.QFontMetrics(title.font).horizontalAdvance(title.text) + 5)))
         title.setMaximumWidth(110)
         title.wordWrap = True
         title.toolTip = f["name"]
@@ -317,6 +319,43 @@ class Fields(qt.QWidget):
             ids = [None] + [o["id"] for o in options]
             fill_combo(control, [tr("Select…")] + [o["name"] for o in options], ids.index(selected))
             control.connect("currentIndexChanged(int)", protect(lambda i: submit(ids[i])))
+        elif f["type"] == "multi" and len(f["options"]) > 8:
+            # Bound the sidebar even for a long vocabulary. Cancel leaves the form intact.
+            selected_ids = list(selected or [])
+            control = button("", tip=f["name"])
+            control.setSizePolicy(qt.QSizePolicy.Ignored, qt.QSizePolicy.Fixed)
+
+            def summary():
+                names = [o["name"] for o in f["options"] if o["id"] in selected_ids]
+                control.text = (tr("{0} selected…", len(names)) if names else tr("Choose options…"))
+                control.toolTip = "\n".join(names) if names else f["name"]
+
+            def choose():
+                d, form = dialog(f["name"], 410)
+                scroll = qt.QScrollArea()
+                scroll.setWidgetResizable(True)
+                panel = qt.QWidget()
+                grid = qt.QGridLayout(panel)
+                options = {}
+                for i, o in enumerate(f["options"]):
+                    cb = qt.QCheckBox(o["name"])
+                    cb.toolTip = o["name"]
+                    cb.checked = o["id"] in selected_ids
+                    grid.addWidget(cb, i // 2, i % 2)
+                    options[o["id"]] = cb
+                scroll.setWidget(panel)
+                scroll.setMinimumHeight(min(320, 48 + 32 * ((len(options) + 1) // 2)))
+                form.addWidget(scroll)
+                form.addLayout(actions(d))
+                if d.exec_():
+                    picked = [key for key, cb in options.items() if cb.checked]
+                    if set(picked) != set(selected_ids):
+                        submit(picked)
+                        selected_ids[:] = picked
+                        summary()
+
+            summary()
+            control.connect("clicked()", protect(choose))
         elif f["type"] == "multi":
             control = qt.QWidget()
             grid = qt.QGridLayout(control)

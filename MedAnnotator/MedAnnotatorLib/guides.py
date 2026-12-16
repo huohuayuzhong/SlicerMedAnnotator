@@ -42,14 +42,44 @@ class Guides:
             return template_view(self.template).get("instance_landmarks", model.EMPTY_LANDMARKS), self.instance(sid)["points"]
         return template_view(self.template)["landmarks"], self.case["points"]
 
-    def set_point(self, sid, key, ijk):
+    def point_values(self, sid=None):
+        return self.instance(sid)["values"] if sid else self.case["image_values"]
+
+    def point_fields(self, sid=None):
+        t = template_view(self.template)
+        fields = model.applicable_fields(t, self.instance(sid)["class_id"]) if sid else t["image_fields"]
+        return model.status_fields(self.point_group(sid)[0], fields)
+
+    def point_missing(self, sid=None):
+        return model.missing(*self.point_group(sid), self.point_fields(sid), self.point_values(sid))
+
+    def pending_image_fields(self):
+        linked = {f["id"] for f in self.point_fields().values()}
+        return [f for f in self.template["image_fields"] if f.get("required")
+                and f["id"] not in linked and f["id"] not in self.case["image_values"]]
+
+    def set_point(self, sid, key, ijk, status=None):
         self.writable(sid)
         spec, points = self.point_group(sid)
         require(any(p["id"] == key for p in spec["points"]), tr("Unknown landmark in this template"))
         value = self.geometry.point(ijk) if ijk is not None else None
-        if points.get(key) == value:
+        field = self.point_fields(sid).get(key)
+        values = self.point_values(sid)
+        before = values.get(field["id"]) if field else None
+        if field and value is not None and status is None:
+            status = before if before in model.LOCATED else "visible"
+        if status is not None:
+            require(field and status in model.POINT_STATES and
+                    ((status in model.LOCATED) == (value is not None)),
+                    tr("The landmark status and coordinates disagree."))
+        if points.get(key) == value and status == before:
             return
         self.remember()
+        if field:
+            if status is None:
+                values.pop(field["id"], None)
+            else:
+                values[field["id"]] = status
         if value is None:
             points.pop(key, None)
         else:
@@ -74,9 +104,13 @@ class Guides:
                 numbers = {p["id"]: i+1 for i, p in enumerate(spec["points"])}
                 defined = [p for p in spec["points"] if p["id"] in points]
                 set_vertices(node, [self.geometry.ras(points[p["id"]]) for p in defined])
+                linked = self.point_fields(sid)
+                values = self.point_values(sid)
                 for i, p in enumerate(defined):
                     # VTK's default OpenGL text font may not include CJK glyphs.
-                    node.SetNthControlPointLabel(i, f"P{numbers[p['id']]}")
+                    field = linked.get(p["id"])
+                    estimated = field and values.get(field["id"]) == "estimated"
+                    node.SetNthControlPointLabel(i, f"P{numbers[p['id']]}" + ("?" if estimated else ""))
                     node.SetNthControlPointDescription(i, p["id"])
                 if role not in self._events:
                     for event in (node.PointEndInteractionEvent, node.PointRemovedEvent):
@@ -99,6 +133,7 @@ class Guides:
         require(not node.GetParentTransformNode(), tr("Remove the extra transform from the landmark"))
         spec, points = self.point_group(sid)
         names = {p["id"] for p in spec["points"]}
+        linked = self.point_fields(sid)
         updated = {}
         clamped = False
         for i in range(node.GetNumberOfControlPoints()):
@@ -107,11 +142,20 @@ class Guides:
             key = node.GetNthControlPointDescription(i)
             require(key in names and key not in updated, tr("Unknown landmark. Place points using the landmark list."))
             raw = self.geometry.ijk(position(node, i))
+            if key in linked and not self.geometry.inside(raw):
+                # A drag outside the image is never a reason to invent a border coordinate.
+                self._sync_points(sid)
+                raise model.ValidationError(tr("Off-image move undone. Choose Out of view to omit the coordinate."))
             clamped = clamped or not self.geometry.inside(raw) or any(
                 n == 1 and abs(q) > 1e-5 for n, q in zip(self.geometry.size, raw))
             updated[key] = self.geometry.point(raw, clip=True)
         if updated != points:
             self.remember()
+            # Native Markups deletion clears the decision, not just the coordinate.
+            values = self.point_values(sid)
+            for key in points.keys() - updated.keys():
+                if key in linked:
+                    values.pop(linked[key]["id"], None)
             points.clear()
             points.update(updated)
             self._sync_edges(sid, spec, points)
