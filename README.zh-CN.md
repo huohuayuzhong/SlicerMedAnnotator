@@ -1,10 +1,20 @@
 # MedAnnotator 影像标注插件
 
-[English](README.md) · [六类任务快速上手](docs/zh/quickstart.md) · [完整功能列表](docs/zh/reference.md) · [标注包解析](docs/zh/format.md) · [中英文打印指南](docs/MedAnnotator-Guide.docx)
+[English](README.md) · [启动插件](#启动插件) · [六类任务快速上手](docs/zh/quickstart.md) · [完整功能列表](docs/zh/reference.md) · [标注包解析](docs/zh/format.md) · [中英文打印指南](docs/MedAnnotator-Guide.docx)
 
 在 [3D Slicer](https://www.slicer.org/) 中为 CT、MR 和 DR 影像做全图分类、检测框、分割和关键点连线。中英文工作区可以逐个编辑实例属性，检查漏标，并将任务和模板一同导出。
 
-模板可为每个点启用状态。直接单击记为正常，估点保留坐标，视野外和无法定位只保留状态。详见[状态与坐标规则](docs/zh/format.md)。
+## 为什么开发 MedAnnotator
+
+我们希望医生在阅片时就能把判断记在对应的影像、框或关键点上。这样，团队在复核标注或整理训练集时，就不用再拿着表格逐个核对目标编号。
+
+**一张 CT 上有两个肺结节，哪个有毛刺？** 全图标了「可见目标」，还得记录每个结节的特征。用内置的[肺部 CT 模板](MedAnnotator/Resources/Templates/02_lung.json)，可以给右上叶的实性结节同时勾选「分叶」和「毛刺」，再把另一个标为左下叶磨玻璃结节。[切换选中的框](docs/zh/quickstart.md#box)，就能分别查看和修改各自的肺叶、密度、形态和备注。
+
+**胸片既模糊又没拍全，为什么还要保留？** 做图像质控时，这些缺陷本身就是模型要学的内容。可以在[自定义模板](docs/zh/reference.md#templates)中单独记录投照方向（AP 或 PA），再同时勾选「运动模糊」和「范围不全」。启用[逐点状态](docs/zh/reference.md#landmarks)后，肋膈角被截掉就选「视野外」，在视野内却被遮挡、连位置也无法估计时选「无法定位」。这两种情况[只记状态](docs/zh/format.md#templates)，清楚的点和估点都保留坐标。质检时，漏标的点仍会触发提醒。
+
+**一张片子没有框，就能当阴性样本吗？** 医生可能已经看完整张片子，也可能还没来得及画框。确认没发现目标时，在[全图分类](docs/zh/reference.md#classify)里选「未见目标」，拿不准时选「不确定」，没标完就存草稿。整理训练集时就能区分已确认的阴性样本和未完成的任务。
+
+**十个目标都要画框，只有两个需要精细分割，怎么办？** 先画好十个框，再选中其中两个，分别在[原框内做分割](docs/zh/quickstart.md#mask)。掩膜、框和属性保存在同一个实例里，其余八个目标仍可用于检测训练。
 
 ![在合成 CT 上编辑两个检测框和各自的属性](MedAnnotator/Resources/Help/zh/box.png)
 

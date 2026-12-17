@@ -1,10 +1,20 @@
 # MedAnnotator
 
-[简体中文](README.zh-CN.md) · [Six walkthroughs](docs/en/quickstart.md) · [Feature reference](docs/en/reference.md) · [Bundle format](docs/en/format.md) · [Printable guide](docs/MedAnnotator-Guide.docx)
+[简体中文](README.zh-CN.md) · [Start in Slicer](#start-in-3d-slicer) · [Six walkthroughs](docs/en/quickstart.md) · [Feature reference](docs/en/reference.md) · [Bundle format](docs/en/format.md) · [Printable guide](docs/MedAnnotator-Guide.docx)
 
 Label CT, MR and radiograph images with boxes, masks, landmarks and connected points. Use a bilingual [3D Slicer](https://www.slicer.org/) workbench to check required fields and export each task with its template.
 
-Templates can require a status for each landmark. A direct click records a visible location. Estimates keep their coordinates. Out-of-view and unlocatable landmarks keep an explicit decision without a coordinate. See the [status rules](docs/en/format.md).
+## Why we built MedAnnotator
+
+We wanted readers to attach each observation to the image, box or landmark it describes. Reviewers and researchers can then use those labels without matching shapes to rows in a separate spreadsheet.
+
+**Which of two nodules has spiculated margins?** A scan-level label of “Target present” leaves that question open. With the built-in [lung CT template](MedAnnotator/Resources/Templates/02_lung.json), you can check both **Lobulation** and **Spiculation** for a solid nodule in the right upper lobe. Label the second as a ground-glass nodule in the left lower lobe. [Switch between boxes](docs/en/quickstart.md#box) to review each nodule’s lobe, density, morphology and note.
+
+**Why keep a blurry, cropped chest radiograph?** A quality control model needs examples of both defects. In a [custom template](docs/en/reference.md#templates), record the projection (AP or PA) separately and select both motion blur and cropping. Enable [landmark status](docs/en/reference.md#landmarks) to distinguish a cropped costophrenic angle (**Out of view**) from one obscured beyond recognition (**Unlocatable**). Both count as reviewed [without coordinates](docs/en/format.md#templates). Visible and estimated points retain their coordinates, and skipped points still trigger a reminder.
+
+**Does an empty box list mean the scan was negative?** A reader may have reviewed the entire scan or stopped before drawing the first box. Choose **Target absent** on the [image form](docs/en/reference.md#classify) after a negative review, choose **Uncertain** when in doubt, and save unfinished work as a draft. The team can then distinguish confirmed negatives from unfinished cases when building a training set.
+
+**What if only two of ten targets need masks?** Draw all ten boxes, then [segment the two selected targets](docs/en/quickstart.md#mask) inside their existing boxes. Each mask stays with its box and attributes. The other eight targets remain available for detection.
 
 ![Two CT boxes with separate attributes and linked slice controls on a synthetic volume](MedAnnotator/Resources/Help/en/box.png)
 
