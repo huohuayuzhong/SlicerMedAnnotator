@@ -5,13 +5,15 @@ import qt
 import slicer
 import vtk
 
+from .activity_ui import ActivityMonitor, command
 from . import model, views
 from .instances import InstancePanel
 from .landmarks import PointPanel
 from .model import require
 from .segment import SegmentPanel
 from .tasks import Tasks
-from .widgets import (Fields, PRIMARY, button, combo, credit_label, style_panel,
+from .dr_ui import DRQueue
+from .widgets import (Fields, PRIMARY, SELECTED, button, combo, credit_label, style_panel,
                       fill_combo, label, layout, line, protect, row)
 
 from .i18n import configure, language, tr, template_view
@@ -20,7 +22,7 @@ from .i18n import configure, language, tr, template_view
 TEMPLATES = Path(__file__).resolve().parent.parent / "Resources" / "Templates"
 
 
-class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
+class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel, DRQueue):
     IMAGE, INSTANCES, MASKS, POINTS = range(4)
 
     def __init__(self, parent_layout):
@@ -31,11 +33,14 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
         self.template_index = 0
         self.preselected = False
         self.volumes = []
+        self.volume_numbers = {}
+        self.inverted_display = None
         self.last_dir = ""
         self.custom_window = None
         self.needs_background = False
         self.observers = []
         self.frame = qt.QWidget()
+        self.activity_monitor = ActivityMonitor(self)
         self.tools = views.SliceTools(self)
         self.frame.objectName = "MedAnnotatorSidebar"
         style_panel(self.frame)
@@ -52,7 +57,7 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
         self.node_timer.connect("timeout()", protect(self.refresh_volumes))
         self.mask_timer = qt.QTimer(self.frame)
         self.mask_timer.setSingleShot(True)
-        self.mask_timer.connect("timeout()", protect(self.refresh_list))
+        self.mask_timer.connect("timeout()", protect(self.settle_masks))
         self.layout_timer = qt.QTimer(self.frame)
         self.layout_timer.setSingleShot(True)
         self.layout_timer.connect("timeout()", protect(self.reconnect_views))
@@ -143,9 +148,11 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
         self.source_block = qt.QWidget()
         source_layout = layout(self.source_block)
         self.vol_pick = combo(self.volume_selected)
+        self.batch_header()
+        self.vol_pick.view().setMinimumWidth(440)
         source_layout.addLayout(row((self.vol_pick, 1), button(tr("Open"), self.open_volume,
                                   tip=tr("Open a NIfTI, NRRD, MHA or grayscale image")),
-                                  button("DICOM", self.open_dicom, tip=tr("Open Slicer’s DICOM browser to import and load a series."))))
+                                  button("DICOM", self.open_dicom, tip=tr("Open Slicer’s DICOM browser to import and load a series.")), self.batch_button))
         self.template_pick = combo(self.template_selected)
         self.template_more = button(tr("Template  "), tip=tr("Edit, import or export a template."))
         self.template_more.setMinimumWidth(66 if language() == "zh" else 91)
@@ -180,7 +187,7 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
                 (tr("Custom"), self.recall_window, tr("Set a custom window on first use. Recall it until Slicer closes.")),
                 (tr("Fit"), self.fit, tr("Restore image axes and fit to the view. Shortcut F.")),
                 (tr("Single"), self.single_view, tr("Maximize the red slice for a single-plane view.")),
-                (tr("Quad"), self.multi_view, tr("Show three orthogonal slices and the 3D view."))):
+                (tr("Quad"), self.view_action, tr("Show three orthogonal slices and the 3D view."))):
             b = button(text, fn, tip=tip)
             b.setSizePolicy(qt.QSizePolicy.Minimum, qt.QSizePolicy.Fixed)
             line_.addWidget(b)
@@ -188,7 +195,12 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
                 self.custom_button = b
             if text == tr("Quad"):
                 self.multi_button = b
+                b.styleSheet = SELECTED
         self.main.addWidget(self.view_row)
+        self.window_notice = button(tr("W/L active · Return to annotation"), self.tools.leave_native_window, PRIMARY,
+                                    tip=tr("Leave Slicer window/level or placement mode. Select a segmentation effect again to edit masks."))
+        self.window_notice.hide()
+        self.main.addWidget(self.window_notice)
         self.files = qt.QWidget()
         file_row = layout(self.files, horizontal=True, spacing=4)
         self.import_button = button(tr("Load"), self.load_result, tip=tr("Load a draft or completed bundle for this image"))
@@ -234,6 +246,7 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
         self.make_landmarks(self.pages[self.POINTS])
         self.tabs.currentIndex = self.INSTANCES
         self.tabs.connect("currentChanged(int)", protect(self.tab_changed))
+        self.tabs.connect("tabBarClicked(int)", self.activity_monitor.tab)
         self.main.addWidget(self.tabs)
         self.update_tab_size()
 
@@ -247,13 +260,16 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
                                tr("Generate a synthetic chest volume for boxes and masks.")))
         block.addWidget(button(tr("Practice 2D landmarks and paths"), lambda: self.open_demo(False),
                                tip=tr("Generate a single-frame image for point placement and skeletons.")))
-        block.addWidget(label(tr("Exercises are generated locally. An annotation bundle contains the template and results. Keep the image separately."), wrap=True))
+        block.addWidget(label(tr("Bundles include local time, step and voxel change counts. Nothing is uploaded. Keep the image separately."), wrap=True))
         self.main.addWidget(self.welcome)
         self.credit = credit_label()
         self.main.addWidget(self.credit)
 
     def _observe(self):
         scene = slicer.mrmlScene
+        interaction = slicer.app.applicationLogic().GetInteractionNode()
+        self.observers.append((interaction, interaction.AddObserver(
+            interaction.InteractionModeChangedEvent, protect(self.tools.window_changed))))
         for event, fn in ((scene.StartCloseEvent, self.before_close),
                           (scene.EndCloseEvent, self.after_close),
                           (scene.EndImportEvent, self.after_import)):
@@ -276,19 +292,22 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
         if self.disposed or self.entered:
             return
         self.entered = True
+        self.activity_monitor.enter()
         for sc in self.shortcuts:
             sc.setEnabled(True)
         self.tools.connect()
         self.needs_background = True
         self.refresh_volumes()
         if self.session:
-            self.session.editing = True
+            self.session.editing = not self.tools.native_window() and not self.tools.mode
             self.session.refresh_visibility()
             self.refresh_all()
 
     def exit(self):
         if not self.entered:
             return
+        self.restore_grayscale()
+        self.activity_monitor.exit()
         self.entered = False
         for sc in self.shortcuts:
             sc.setEnabled(False)
@@ -319,6 +338,8 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
 
     def before_close(self, *_):
         self.closing = True
+        self.restore_grayscale(restore=False)
+        self.activity_monitor.pause()
         self.node_timer.stop()
         self.mask_timer.stop()
         self.layout_timer.stop()
@@ -329,6 +350,7 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
         self.sessions.clear()
         self.session = None
         self.volumes = []
+        self.volume_numbers.clear()
 
     def after_close(self, *_):
         self.closing = False
@@ -355,16 +377,20 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
                 self.refresh_volumes()
 
     def reset_empty(self):
+        self.activity_monitor.pause()
         self.session = None
         self.tools.box_tags.schedule()
         self.compact_button.hide()
         self.source_block.show()
         self.overview.hide()
         self.status.text = tr("MedAnnotator")
+        self.status.toolTip = ""
         self.status.styleSheet = "font-weight:600;"
         self.tabs.hide()
         self.files.hide()
         self.view_row.hide()
+        self.window_notice.hide()
+        self.display_batch()
         self.window_row.hide()
         self.welcome.show()
         self.hint_box.hide()
@@ -372,6 +398,7 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
         self.refresh_seg()
         self.global_fields.build(None)
 
+    @command
     def toggle_compact(self):
         if not self.session:
             return
@@ -381,7 +408,13 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
                                        tr("Hide image, template and view tools to make more room for fields."))
         self.source_block.visible = self.view_row.visible = not compact
         self.overview.visible = compact
-        title = self.session.volume.GetName() + "   /   " + template_view(self.session.template)["name"]
+        volume = self.session.volume
+        number = self.volume_numbers.get(volume.GetID())
+        name = volume.GetName()
+        if getattr(self.session, "dr_queue", None):
+            queue, index = self.session.dr_queue
+            number, name = index + 1, queue.rows[index].key
+        title = (f"#{number:03d}  " if number else "") + name + "   /   " + template_view(self.session.template)["name"]
         self.overview.toolTip = title
         self.overview.text = qt.QFontMetrics(self.overview.font).elidedText(title, qt.Qt.ElideMiddle,
                                                                  max(265, self.frame.width-18))
@@ -399,14 +432,33 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
         self.hint_box.styleSheet = "QWidget#HintBox {background-color:" + shade + "; border-radius:4px;}"
         self.message.styleSheet = "background-color:transparent;"
 
+    def refresh_activity_tip(self):
+        s = self.session
+        if not s or s.closed:
+            return
+        totals = s.activity.totals()
+        counts = tr("Local activity · {0} effective / {1} total steps · {2} voxel changes").format(
+            totals["effective_steps"], totals["total_steps"], totals["changed_voxels"])
+        def hms(ms):
+            minutes, seconds = divmod(ms // 1000, 60)
+            return f"{minutes // 60:02d}:{minutes % 60:02d}:{seconds:02d}"
+
+        duration = tr("Foreground {0} · Active {1}").format(
+            hms(totals["window_active_ms"]), hms(totals["active_ms"]))
+        text = (s.path or tr("Use Save draft or Export to save your work")) + "\n" + counts + "\n" + duration
+        if self.status.toolTip != text:
+            self.status.toolTip = text
+
     def refresh_status(self):
         s = self.session
         if not s:
             return
-        state = tr("Unsaved") if s.dirty else (tr("Complete") if s.case["status"] == "complete"
-                                         else tr("Draft saved") if s.path else tr("New task"))
-        self.status.text = tr("{0}   ·   {1} instances", state, len(s.items))
-        self.status.toolTip = s.path or tr("Use Save draft or Export to save your work")
+        self.refresh_volume_row()
+        self.display_batch()
+        state, _ = self.volume_state(s)
+        self.status.text = (tr("{0}   ·   1 instance", state) if len(s.items) == 1 else
+                            tr("{0}   ·   {1} instances", state, len(s.items)))
+        self.refresh_activity_tip()
         self.status.styleSheet = "font-weight:600;" + ("color:#c27417;" if s.dirty else "")
         self.undo_button.enabled = bool(s.history)
         self.tabs.setTabText(self.INSTANCES, tr("Instances {0}", len(s.items)) if s.items else tr("Instances"))
@@ -448,7 +500,7 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
         self.cancel_button.visible = bool(mode)
         self.undo_button.visible = not mode and self.tabs.currentIndex != self.MASKS
         if self.session and not self.closing:
-            self.session.editing = self.entered and not mode and not self.in_editor()
+            self.session.editing = self.entered and not mode and not self.in_editor() and not self.tools.native_window()
             self.session.refresh_visibility()
 
     def cancel_tool(self):
@@ -458,6 +510,7 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
             self.tools.cancel()
             self.hint(tr("Tool canceled"))
 
+    @command
     def undo(self):
         if not self.session:
             return
@@ -504,6 +557,12 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
             self.session.refresh_visibility()
         self.tools.box_tags.schedule()
 
+    def settle_masks(self):
+        if self.session and not self.closing and not self.disposed:
+            if self.activity_monitor.pointer is None:
+                self.session.flush_masks()
+            self.refresh_list()
+
     def on_change(self, reason):
         if self.refreshing or self.closing or not self.session:
             return
@@ -541,6 +600,7 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
             self.welcome.hide()
             for w in (self.tabs, self.files, self.view_row, self.hint_box, self.compact_button):
                 w.show()
+            self.tools.window_changed()
             self.toggle_compact()
             self.refresh_template()
             self.refresh_status()
@@ -552,7 +612,7 @@ class Workbench(Tasks, InstancePanel, SegmentPanel, PointPanel):
             spacing = " × ".join(f"{n:.3g}" for n in s.geometry.spacing)
             self.refresh_modality()
             self.image_info.text = tr("Dimensions   {0}\nSpacing   {1} mm", dims, spacing)
-            self.multi_button.enabled = s.geometry.size[2] > 1
+            self.refresh_view_action()
         finally:
             self.refreshing = False
         self.update_tab_size()

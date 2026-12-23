@@ -1,6 +1,7 @@
 """Ordered point placement, missing-point navigation and free skeletons."""
 import qt
 
+from .activity_ui import command
 from . import model, views
 from .model import require
 from .widgets import (DANGER, PRIMARY, blocked, button, combo, confirm, fill_combo, label, layout,
@@ -65,6 +66,7 @@ class PointPanel:
         self.series = False
         self.point_sid = None
 
+    @command
     def toggle_guides(self):
         if self.session:
             self.session.show_guides = self.guide_toggle.checked
@@ -74,7 +76,7 @@ class PointPanel:
 
     def ensure_guides(self):
         self.guide_toggle.checked = True
-        self.toggle_guides()
+        self.toggle_guides(_automatic=True)
 
     def scope(self):
         i = self.scope_pick.currentIndex
@@ -168,6 +170,7 @@ class PointPanel:
         for button_ in (self.remove_curve, self.jump_curve, self.curve_picker):
             button_.enabled = bool(curves)
 
+    @command
     def point_selected(self):
         if self.tools.mode == "point":
             self.tools.cancel()
@@ -210,6 +213,7 @@ class PointPanel:
             b.checked = code == current
             self.status_row.setStretch(i, max(62, b.sizeHint.width()))
 
+    @command
     def choose_state(self, state):
         p, sid, s = self.active_point(), self.scope(), self.session
         if not p or p["id"] not in s.point_fields(sid):
@@ -239,6 +243,7 @@ class PointPanel:
         finally:
             self.update_status_buttons()
 
+    @command
     def start_point(self, series=False):
         self.require_session()
         p = self.active_point()
@@ -252,8 +257,9 @@ class PointPanel:
         current = self.session.point_values(sid).get(field["id"]) if field else None
         self.armed_state = (current if current in model.LOCATED else "visible") if field else None
         self.update_status_buttons()
-        self.hint(tr("Click to place “{0}”  ·  Right-click to cancel", p['name']))
+        self.hint(tr("Click for “{0}” · Drag for W/L · Right-click to cancel", p['name']))
 
+    @command
     def start_series(self):
         sid = self.scope()
         missing = self.session.point_missing(sid)
@@ -274,12 +280,13 @@ class PointPanel:
             self.point_key = next_pt["id"]
             self.armed_state = "visible" if self.point_key in self.session.point_fields(sid) else None
             self.refresh_points(sid, self.point_key)
-            self.hint(tr("Next “{0}”  ·  {1} required points left", next_pt['name'], len(missing)))
+            self.hint(tr("Next “{0}” · {1} left · Drag for W/L", next_pt['name'], len(missing)))
         else:
             self.tools.cancel()
             self.refresh_points(sid, key)
             self.hint(tr("Required landmarks complete") if not missing else tr("Recorded. {0} required points left.", len(missing)))
 
+    @command
     def locate_point(self):
         p = self.active_point()
         if p:
@@ -310,8 +317,9 @@ class PointPanel:
         if sid in self.session.hidden or sid in self.session.locked:
             self.hint(tr("Show and unlock this instance on the Instances tab"), True)
         else:
-            self.start_point(True)
+            self.start_point(True, _automatic=True)
 
+    @command
     def check_points(self):
         self.require_session()
         self.session.sync()
@@ -322,6 +330,7 @@ class PointPanel:
                      tr("Place missing"), tr("Later")):
             self.go_missing(*missing[0][:2])
 
+    @command
     def start_curve(self):
         self.require_session()
         if self.tools.mode == "curve":
@@ -340,6 +349,7 @@ class PointPanel:
         self.curve_picker.currentIndex = len(self.session.case["curves"])-1
         self.hint(tr("Path added. Drag individual vertices to adjust."))
 
+    @command
     def locate_curve(self):
         curve = self.session.case["curves"][self.curve_picker.currentIndex]
         self.ensure_guides()

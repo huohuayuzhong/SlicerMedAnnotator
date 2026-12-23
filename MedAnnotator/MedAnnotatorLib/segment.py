@@ -1,6 +1,7 @@
 """A single embedded native Segment Editor, constructed lazily."""
 import qt
 import slicer
+from .activity_ui import command
 from . import model
 from .model import require, ValidationError
 from .widgets import (PRIMARY, actions, busy, button, combo, confirm, dialog, fill_combo, label,
@@ -115,6 +116,13 @@ class SegmentPanel:
         self.seg_pick = combo(self.seg_selection)
         pane.addLayout(row(label(tr("Current instance")), (self.seg_pick, 1),
                            button(tr("New"), self.add_mask_dialog, tip=tr("Choose a class for a new mask."))))
+        self.layer_bar = qt.QWidget()
+        bar = layout(self.layer_bar, horizontal=True)
+        bar.addWidget(label(tr("Show masks")))
+        self.layers = combo(self.change_layer)
+        self.layers.toolTip = tr("Filter the display without changing saved masks. A filter change stops the active tool.")
+        bar.addWidget(self.layers, 1)
+        pane.addWidget(self.layer_bar)
         self.seg_prompt = label("", wrap=True)
         pane.addWidget(self.seg_prompt)
         self.seg_body = qt.QWidget()
@@ -130,6 +138,7 @@ class SegmentPanel:
         slider.toolTip = tr("Adjust mask opacity.")
         slider.connect("valueChanged(int)", self.opacity_changed)
         self.opacity_slider = slider
+        slider.connect("sliderReleased()", self.activity_monitor.control)
         self.measure_button = button(tr("Volume"), self.measure_mask, tip=tr("Measure the volume of the current mask."))
         self.surface_button = button(tr("3D preview"), self.toggle_surface, checkable=True,
                                      tip=tr("Compute a surface on demand. Editing stops the preview to save memory."))
@@ -145,17 +154,20 @@ class SegmentPanel:
         body.addLayout(grid)
         self.seg_undo = button(tr("Undo mask"), lambda: self.history_seg(False), tip=tr("Undo the last mask edit."))
         self.seg_redo = button(tr("Redo"), lambda: self.history_seg(True), tip=tr("Restore the last undone mask edit."))
-        self.effect_off = button(tr("Stop tool"), self.stop_effect, tip=tr("Exit the active tool and keep applied edits."))
+        self.effect_off = button(tr("Stop tool"), self.end_effect, tip=tr("Exit the active tool and keep applied edits."))
         body.addLayout(row((self.seg_undo, 1), self.seg_redo, self.effect_off))
         self.brush_panel = qt.QWidget()
         brush_layout = layout(self.brush_panel, spacing=5)
         self.diameter = spin(5, 0.05, 200, 2, " mm")
         self.diameter.connect("valueChanged(double)", self.brush_changed)
+        self.last_diameter = self.diameter.value
+        self.diameter.connect("editingFinished()", self.record_diameter)
         self.sphere = qt.QCheckBox(tr("3D sphere"))
         self.sphere.toolTip = tr("Paint adjacent slices with a spherical brush. Turn off to edit only this slice.")
         self.sphere.connect("clicked()", self.brush_changed)
+        self.sphere.connect("clicked()", self.activity_monitor.control)
         brush_layout.addLayout(row(label(tr("Brush diameter")), (self.diameter, 1), self.sphere))
-        brush_layout.addLayout(row(*(button(f"{n} mm", lambda size=n: self.diameter.setValue(size),
+        brush_layout.addLayout(row(*(button(f"{n} mm", lambda size=n: self.set_diameter(size),
                                               tip=tr("Set brush diameter to {0} mm.", n))
                                       for n in (1, 3, 5, 10, 20))))
         self.brush_panel.hide()
@@ -178,6 +190,7 @@ class SegmentPanel:
     def in_editor(self):
         return bool(self.effect_name)
 
+    @command
     def add_mask_dialog(self):
         self.require_session()
         d, form = dialog(tr("New mask instance"), 300)
@@ -196,12 +209,39 @@ class SegmentPanel:
             self.stop_effect()
             s.select(s.items[index]["id"])
 
+    def change_layer(self, index):
+        s = self.session
+        if not s or self.refreshing or not 0 <= index < len(self.layer_ids):
+            return
+        self.stop_effect()
+        self.tools.cancel()
+        s.layer_mode = self.layer_ids[index]
+        if s.layer_mode.startswith("class:") and (not s.current or not s.show_layer(s.selected)):
+            candidate = next((item["id"] for item in s.items
+                              if item["id"] not in s.hidden and s.show_layer(item["id"])), None)
+            if candidate:
+                s.select(candidate)
+        s.refresh_visibility()
+        self.refresh_seg()
+
     def refresh_seg(self):
         s = self.session
         editable = bool(s and s.current and s.selected not in s.hidden and s.selected not in s.locked)
         choices = [model.caption(s.template, obj) for obj in s.items] if s else []
         index = s.items.index(s.current) if s and s.current else 0
         fill_combo(self.seg_pick, choices or [tr("No instances")], index)
+        self.layer_bar.visible = bool(s and (len(s.items) > 1 or s.layer_mode != "all"))
+        if s:
+            present = {item["class_id"] for item in s.items}
+            classes = [c for c in template_view(s.template)["classes"] if c["id"] in present]
+            self.layer_ids = ["all", "selected", "none"] + ["class:" + c["id"] for c in classes]
+            if s.layer_mode not in self.layer_ids:
+                s.layer_mode = "all"
+                s.refresh_visibility()
+            options = [tr("All masks"), tr("Selected only"), tr("Hide masks")]
+            options.extend(tr("Class · {0}", c["name"]) for c in classes)
+            fill_combo(self.layers, options, self.layer_ids.index(s.layer_mode))
+            editable = editable and s.show_layer(s.selected)
         self.seg_body.setEnabled(editable)
         self.seg_pick.setEnabled(bool(choices))
         if editable:
@@ -237,6 +277,15 @@ class SegmentPanel:
         if not self.sphere.enabled:
             self.sphere.checked = False
 
+    def set_diameter(self, size):
+        self.diameter.setValue(size)
+        self.record_diameter()
+
+    def record_diameter(self):
+        if self.diameter.value != self.last_diameter:
+            self.last_diameter = self.diameter.value
+            self.activity_monitor.control()
+
     def brush_changed(self, *_):
         if self.editor and self.effect_name in ("Paint", "Erase"):
             effect = self.editor.activeEffect()
@@ -251,6 +300,7 @@ class SegmentPanel:
         s = self.session
         require(s and s.current, tr("Select an instance first"))
         s.writable(s.selected)
+        require(s.show_layer(s.selected), tr("Choose a visible mask to edit."))
         self.stop_surface()
         if self.bound_session is not s:
             self.detach_editor()
@@ -301,6 +351,7 @@ class SegmentPanel:
             self.islands_apply.toolTip = (tr("Update the mask using the selected island operation.") if self.islands_apply.enabled
                                           else tr("Click the connected region on a slice."))
 
+    @command
     def toggle_effect(self, name):
         if self.effect_name == name:
             self.stop_effect()
@@ -309,6 +360,7 @@ class SegmentPanel:
 
     def activate_effect(self, name):
         self.tools.cancel()
+        self.tools.leave_native_window()
         self.stop_effect()
         try:
             editor = self.bind_editor()
@@ -328,6 +380,10 @@ class SegmentPanel:
         finally:
             self.reflect_tools()
 
+    @command
+    def end_effect(self):
+        self.stop_effect()
+
     def stop_effect(self):
         was_active = bool(self.effect_name)
         self.effect_name = ""
@@ -335,7 +391,8 @@ class SegmentPanel:
             self.editor.setActiveEffect(None)
             self.editor.removeViewObservations()
         if self.session and not self.session.closed and not slicer.mrmlScene.IsClosing():
-            self.session.editing = self.entered
+            self.session.flush_masks()
+            self.session.editing = self.entered and not self.tools.native_window()
             self.session.refresh_visibility()
         self.reflect_tools()
         if was_active:
@@ -359,16 +416,19 @@ class SegmentPanel:
         self.editor_node = self.editor = self.bound_session = None
         self.reflect_tools()
 
+    @command
     def history_seg(self, redo):
         if self.editor:
             self.stop_effect()
+            self.session.flush_masks()
             if redo:
                 self.editor.redo()
             else:
                 self.editor.undo()
-            self.session.changed("mask")
+            self.session.flush_masks(force=True, step="redo" if redo else "undo")
             self.session.refresh_visibility()
 
+    @command
     def measure_mask(self):
         s = self.session
         crop = s.mask(s.selected)
@@ -388,6 +448,7 @@ class SegmentPanel:
                     s.segmentation.RemoveClosedSurfaceRepresentation()
         self.surface_button.checked = False
 
+    @command
     def toggle_surface(self):
         s = self.session
         if not self.surface_button.checked:
@@ -408,6 +469,7 @@ class SegmentPanel:
             self.stop_surface()
             raise
 
+    @command
     def from_mask(self):
         self.stop_effect()
         s = self.session
@@ -443,6 +505,7 @@ class SegmentPanel:
         self.hint(tr("Wrote {0:,} voxels. Use Undo mask to revert.", count))
         self.reflect_tools()
 
+    @command
     def threshold_dialog(self):
         self.tools.cancel()
         s = self.session

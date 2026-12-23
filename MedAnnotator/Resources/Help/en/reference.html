@@ -16,7 +16,7 @@
 <div class="layout"><aside>
 <div class="tools" hidden><input type="search" id="filter" placeholder="Filter sections" aria-label="Filter sections">
 <button type="button" id="print">Print</button></div>
-<nav id="contents"><a href="#workbench">Images, sessions and language</a><a href="#display">Display and window presets</a><a href="#classify">Image labels and instances</a><a href="#boxes">Draw and edit boxes</a><a href="#masks">Instance masks</a><a href="#landmarks">Landmarks and paths</a><a href="#templates">Design and share templates</a><a href="#review">Save, review and resume</a><a href="#keys">Keyboard shortcuts</a></nav>
+<nav id="contents"><a href="#workbench">Images, sessions and language</a><a href="#batch">Review a batch of radiographs</a><a href="#display">Display and window presets</a><a href="#classify">Image labels and instances</a><a href="#boxes">Draw and edit boxes</a><a href="#masks">Instance masks</a><a href="#landmarks">Landmarks and paths</a><a href="#templates">Design and share templates</a><a href="#review">Save, review and resume</a><a href="#keys">Keyboard shortcuts</a></nav>
 <p id="empty" hidden role="status">No matching sections</p>
 </aside>
 <main><h1>Feature reference</h1>
@@ -57,9 +57,20 @@
 </tbody>
 </table>
 <p>Use orthogonal grids. A transformed volume may require <strong>Create copy</strong>. Save the result with <strong>Template → Save corrected image…</strong> so you can reopen that grid later. Source files stay separate. Use scalar data for RGB images and choose one volume for multi-frame sequences. An ordinary oblique acquisition can have an orthogonal voxel grid. To draw a box use a slice aligned with that grid.</p>
+<p>The image list assigns a number to each loaded volume in the current scene. Use the number, name and hover details to tell similar names apart. <strong>Not opened</strong> means you have not started a task on that volume in this scene. <strong>Opened</strong>, <strong>Unsaved</strong>, <strong>Draft saved</strong> and <strong>Complete</strong> describe the current task. Where applicable, the row shows landmark progress or an instance count. Use the batch worklist for progress across restarts.</p>
+</section><section id="batch"><h2>Review a batch of radiographs</h2>
+<ol>
+<li>Choose <strong>Batch</strong> and a DX or general template. Use <strong>Import…</strong> for a custom JSON template. The built-in <strong>DR · Radiograph</strong> template accepts the class IDs <code>lesion</code>, <code>anatomy</code> and <code>other</code>.</li>
+<li>Select a ZIP or folder. Put <code>A.dcm</code> and <code>A.seg.nrrd</code> in the same folder. For separate groups use <code>A_objects.seg.nrrd</code> and <code>A_extra.seg.nrrd</code>. Each image needs a unique case ID across the batch. To ignore all sidecars, clear <strong>Load matching .seg.nrrd masks when present</strong>.</li>
+<li>Choose a separate results folder and click <strong>Review list</strong>. Check IDs and errors. If a batch includes masks, a missing pair is flagged for review. <strong>To review</strong> indicates a match by name. Opening the case checks the pixels, geometry and class IDs. Verify the orientation and contours before editing. See the <a href="format.html#batch-input">input requirements</a>.</li>
+<li>Double-click a row to open one case. <strong>Save draft</strong> keeps work in progress. <strong>Review → Export</strong> records a completed result. Use <strong>Next pending</strong> to skip completed or invalid rows. Search the list by ID or filter by progress. <strong>Export list</strong> saves a local CSV that may contain identifying filenames.</li>
+<li>To resume, use the same template, input and results folder. A saved <code>A_dx.medanno.zip</code> takes priority over the input masks. If the saved file or template has changed, reopen the list and resolve the mismatch before editing. Older revisions go into a sibling folder with the suffix <code>_history</code>. Keep it as private as the results.</li>
+</ol>
 </section><section id="display"><h2>Display and window presets</h2>
 <p>Choose a template preset such as <strong>Lung</strong>, <strong>Mediastinum</strong>, <strong>Abdomen</strong>, <strong>Liver</strong>, <strong>Bone</strong> or <strong>Brain</strong>. The available list follows the template. Use <strong>More</strong> when it appears. <strong>Auto</strong> restores automatic windowing.</p>
 <p>In <strong>W/L</strong>, change width and level for a live preview. <strong>Cancel</strong> restores the prior display. <strong>Apply and remember</strong> sets one custom pair for this run of Slicer. <strong>Custom</strong> recalls it on other images. <strong>Use last</strong> copies it back into the dialog for adjustment. To share a durable preset add it to a template. Display changes leave image values intact.</p>
+<p>When placing a landmark, click to mark it or drag with the left button to adjust window and level. The Slicer <strong>Window/level</strong> toolbar action pauses annotation. Click <strong>Return to annotation</strong> or select <strong>View</strong> to resume. When drawing boxes or painting, dragging belongs to the active drawing tool.</p>
+<p>For a single frame, click <strong>Invert</strong> to reverse the grayscale display. Click again or switch images to restore the original polarity. Inverting preserves the window, source pixels and annotations.</p>
 <p><strong>Fit</strong> refits the view, <strong>Single</strong> uses one slice and <strong>Quad</strong> shows three slice views plus 3D. Scroll to change slices. Check a radiograph’s pixel spacing before interpreting physical dimensions.</p>
 </section><section id="classify"><h2>Image labels and instances</h2>
 <ul>
@@ -96,6 +107,7 @@
 </table>
 </section><section id="masks"><h2>Instance masks</h2>
 <p>Choose the instance on <strong>Mask</strong>. Masks can overlap. Start with <strong>New</strong>, a selected box or a previous mask. <strong>Box threshold</strong> replaces this instance’s whole mask with voxels in its box between the chosen limits. <strong>Apply now</strong> can keep the largest connected region. <strong>Pick seed</strong> keeps the matching region containing the clicked voxel.</p>
+<p>Use <strong>Show masks</strong> to isolate a class or the selected mask when available. Changing the filter stops the current tool. It preserves saved masks.</p>
 <table>
 <thead>
 <tr>
@@ -152,6 +164,7 @@
 </section><section id="review"><h2>Save, review and resume</h2>
 <p><strong>Save draft</strong> accepts incomplete work after any missing-point warning. <strong>Review</strong> checks required image and instance fields, required points and spatial data. Use <strong>Place missing</strong> or <strong>Go to item</strong> to continue. Each completed instance needs a box, a nonempty mask or at least one point. <strong>Export</strong> writes a complete bundle after review. These checks cannot verify annotation accuracy.</p>
 <p>To resume, open the matching image first, then <strong>Load</strong>. A different grid or pixel fingerprint is rejected. Check that you chose the same series and any corrected copy. Loading can replace the current task. Save before loading, clearing a scene or closing Slicer. Changes in memory are not an automatic backup.</p>
+<p>Drafts and final exports include local activity summaries. In <strong>Help → Activity</strong>, drop original bundles to review opening and save times, foreground and active duration, steps, effective changes and voxel edits or export CSV. See <a href="format.html#activity">activity definitions</a>.</p>
 </section><section id="keys"><h2>Keyboard shortcuts</h2>
 <table>
 <thead>

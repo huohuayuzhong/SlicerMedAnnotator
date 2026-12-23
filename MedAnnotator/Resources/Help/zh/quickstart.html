@@ -22,6 +22,7 @@
 <main><h1>六类标注任务快速上手</h1>
 <p>第一次使用时打开 <strong>MedAnnotator → 练习</strong>，按编号选择任务。点 <strong>开始练习</strong> 自己动手，点 <strong>查看示例</strong> 打开已完成的结果，点 <strong>操作步骤</strong> 直接跳到对应小节。练习图像全由程序生成，示例数值只用于熟悉操作。</p>
 <p>请将原影像与 <strong>.medanno.zip</strong> 标注包配对保管。中途可 <strong>存草稿</strong>。点 <strong>质检</strong> 查看缺项，字段未填时点 <strong>定位缺项</strong>，关键点未标时点 <strong>开始补标</strong>。质检通过后再 <strong>完成导出</strong>。清空场景或关闭 Slicer 前请先保存。</p>
+<p>多张单帧平片可用<a href="reference.html#batch">批量</a>配对原片和预标注，下次选同一结果目录即可续标。</p>
 <section id="mr"><h2>01 · 给一组 MR 影像做全图分类</h2>
 <ol>
 <li>启动 <strong>MR 全图分类</strong>，打开 <strong>全图</strong> 页。这里填写的是当前整组影像的属性。</li>
@@ -46,6 +47,7 @@
 <li>在 <strong>全图</strong> 页选择 <strong>可见目标</strong> 和 <strong>四肢</strong>。到 <strong>实例</strong> 页，将新建类别设为 <strong>解剖结构</strong>，点 <strong>画二维框</strong>。</li>
 <li>框住膝部的圆形标记。拖角点或点 <strong>调框</strong> 微调范围，按需选 <strong>侧别</strong>。点 <strong>质检 → 完成导出</strong>。</li>
 </ol>
+<p>点 <strong>反色</strong> 试试下图的黑白显示，再点恢复。标关键点时单击落点、左键拖动调窗。用过 Slicer 工具栏调窗后，点 <strong>返回标注</strong> 继续。</p>
 <p><strong>核对结果</strong>　检测框只占一帧，文件中 K 轴的起点为 0，排他上界为 1。<a href="../../Examples/DRBox.medanno.zip">示例标注包</a></p>
 <p><img src="drbox.png" alt="单帧合成平片上的二维检测框" /></p>
 </section><section id="mask"><h2>04 · 在 CT 框内分割目标</h2>
@@ -78,6 +80,7 @@
 </section><section id="own"><h2>换成自己的影像</h2>
 <p>先保存练习。点 <strong>打开</strong> 载入灰度文件，或点 <strong>DICOM</strong> 导入并加载一个序列。核对当前影像与模板。要改字段，点 <strong>模板 → 编辑模板…</strong>，再用 <strong>另存 JSON</strong> 分享模板。续标时先打开配对影像，再点 <strong>读标注</strong>。若创建过校正副本，请单独保存并重新打开该副本。</p>
 <p>更多操作见<a href="reference.html">完整功能列表</a>，对接算法请看<a href="format.html">标注包解析</a>。</p>
+<p>保存草稿或完成导出时，插件会在标注包中附带本地统计。进入 <strong>帮助 → 操作统计</strong>，拖入原始标注包，查看打开与保存时间、前台与操作时长、总步数、有效步数和分割改动，或导出 CSV。<a href="format.html#activity">查看统计口径</a>。</p>
 </section>
 <footer><a href="#top">回到页首</a><span>huangyechong@sensecare.com</span></footer>
 </main></div></body></html>

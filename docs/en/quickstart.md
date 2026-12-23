@@ -4,6 +4,8 @@
 
 Keep the original image with its **.medanno.zip**. Use **Save draft** at any time. **Review** lists missing items. Use **Go to item** for missing fields or **Place missing** for points. Choose **Export** once the review passes. Save before you clear the scene or close Slicer.
 
+For multiple single-frame radiographs, use [Batch](reference.md#batch) to match images and optional masks, then reopen the same results folder to resume.
+
 <a id="mr"></a>
 ## 01 · Classify a whole MR series
 
@@ -34,6 +36,8 @@ Keep the original image with its **.medanno.zip**. Use **Save draft** at any tim
 1. Start **Single-frame radiograph detection**. Use **Single → Fit** to see the full image.
 2. On **Image**, select **Target present** and **Limbs**. On **Instances**, choose **Anatomy → 2D box**.
 3. Drag around a circular knee marker. Adjust with a corner handle or **Edit box**. Add **Side** if appropriate. Click **Review → Export**.
+
+Click **Invert** to try the reversed grayscale shown below. Click again to restore it. When marking landmarks, click to place a point or drag to adjust the window. After using Slicer’s toolbar, click **Return to annotation** to resume.
 
 **Check** · The box spans a single frame. Its exclusive K bounds in the file are 0 and 1. [Example bundle](../../MedAnnotator/Resources/Examples/DRBox.medanno.zip)
 
@@ -82,3 +86,5 @@ When your template has **point status** enabled, you can flag an estimate before
 Save your practice first. Select **Open** for a local grayscale file, or **DICOM** to import and load a series. Check the active image and template. Use **Template → Edit template…** to change fields and **Save JSON** to share a reusable definition. When resuming, open the same image before **Load**. If Slicer created a corrected copy, save that image separately and reopen the copy.
 
 See the [feature reference](reference.md) for shortcuts and the [bundle format](format.md) for parsers.
+
+Drafts and final exports include local activity summaries. In **Help → Activity**, drop original bundles to review opening and save times, foreground and active duration, steps, effective changes and voxel edits or export CSV. See [activity definitions](format.md#activity).

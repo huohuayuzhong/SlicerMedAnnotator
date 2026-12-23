@@ -6,10 +6,9 @@ import slicer
 import vtk
 
 from .model import require, ValidationError
+from .i18n import tr
 from .mpr import MPRTools
 from .roi import BoxDrag, BoxTags, disable_handle_jump
-
-from .i18n import tr
 
 
 def show_volume(volume, fit=True, layout=None):
@@ -44,6 +43,25 @@ def show_dicom():
 def jump(geometry, ijk, centered=False):
     if slicer.app.layoutManager():
         slicer.modules.markups.logic().JumpSlicesToLocation(*geometry.ras(ijk), centered)
+
+
+GREY = "vtkMRMLColorTableNodeGrey"
+INVERTED_GREY = "vtkMRMLColorTableNodeInvertedGrey"
+
+
+def invert_grayscale(volume):
+    """Swap built-in display tables only. Respect the starting polarity of MONOCHROME1."""
+    require(volume and volume.GetImageData() and volume.GetImageData().GetDimensions()[2] == 1,
+            tr("Select a single-frame grayscale image."))
+    display = volume.GetDisplayNode()
+    require(display and display.GetScene(), tr("Display settings are missing for this image."))
+    old = display.GetColorNodeID()
+    new = {GREY: INVERTED_GREY, INVERTED_GREY: GREY}.get(old)
+    require(new, tr("Choose the Grey or InvertedGrey color table before using Invert."))
+    scene = display.GetScene()
+    require(scene.GetNodeByID(new) and scene.GetNodeByID(old), tr("A grayscale table is missing. The display is unchanged."))
+    display.SetAndObserveColorNodeID(new)
+    return display, old, new
 
 
 def window_level(volume, width=None, level=None):
@@ -112,6 +130,72 @@ class SliceTools:
         self.vertices = []
         self.click = None
         self.swallow = None
+        self.pending = None
+
+    @staticmethod
+    def native_window():
+        node = slicer.app.applicationLogic().GetInteractionNode()
+        return bool(node and node.GetCurrentInteractionMode() in (node.AdjustWindowLevel, node.Place))
+
+    def leave_native_window(self):
+        if self.native_window():
+            slicer.app.applicationLogic().GetInteractionNode().SwitchToViewTransformMode()
+
+    def window_changed(self, *_):
+        ui, s = self.ui, self.ui.session
+        if not ui.entered or ui.closing or ui.disposed or not s or s.closed:
+            return
+        self.pending = self.click = self.swallow = None
+        active = self.native_window()
+        if active:
+            if self.move or self.drag:
+                self.cancel()
+            if ui.in_editor():
+                ui.stop_effect()
+            interaction = slicer.app.applicationLogic().GetInteractionNode()
+            ui.window_notice.text = (tr("W/L active · Return to annotation") if interaction.GetCurrentInteractionMode()
+                                     == interaction.AdjustWindowLevel else tr("Place active · Return to annotation"))
+        ui.window_notice.visible = active
+        ui.hint_box.visible = not active
+        s.editing = not active and not self.mode and not ui.in_editor()
+        s.refresh_visibility()
+        self.box_tags.schedule()
+
+    def _point_motion(self, w, xy, event, interactor):
+        """A single drag can never become a click again, even back at its origin."""
+        p = self.pending
+        s = self.ui.session
+        release = event == "LeftButtonReleaseEvent"
+        if release:
+            self.pending = None
+        if (w != p["widget"] or s is not p["session"] or self.mode != p["mode"]
+                or w.mrmlSliceCompositeNode().GetBackgroundVolumeID() != s.volume.GetID()
+                or interactor.GetShiftKey() or interactor.GetControlKey() or interactor.GetAltKey()):
+            self.pending = None
+            return True
+        dx, dy = xy[0] - p["xy"][0], xy[1] - p["xy"][1]
+        if dx*dx + dy*dy >= 16:
+            p["moved"] = True
+        if p["moved"]:
+            if self.mode == "point" and p["window"]:
+                width, level = p["window"]
+                sx, sy = p["sensitivity"]
+                width, level = max(width * .01, .001, width + dx*sx), level + dy*sy
+                window_level(s.volume, width, level)
+                if release:
+                    self.ui.hint(tr("Width {0:g}  Level {1:g} · Click to place the same point", width, level))
+            return True
+        if release:
+            if self.mode == "point" and (self.ui.point_sid, self.ui.point_key, self.ui.armed_state) != p["target"]:
+                return True
+            pos = s.geometry.point(self.coords(w, p["xy"], s))
+            if self.mode == "point":
+                self.ui.commit_point(pos)
+            elif self.mode == "seed":
+                self.ui.commit_seed(pos)
+            else:
+                self.add_vertex(pos)
+        return True
 
     def connect(self):
         self.disconnect()
@@ -124,12 +208,14 @@ class SliceTools:
                 continue
             self.box_tags.attach(w)
             interactor = w.sliceView().interactor()
+            self.ui.activity_monitor.bind(interactor, self.bindings, w)
             for event in ("LeftButtonPressEvent", "LeftButtonReleaseEvent", "MouseMoveEvent",
                           "RightButtonPressEvent", "RightButtonReleaseEvent", "KeyPressEvent"):
                 self._bind(w, interactor, event)
         for index in range(lm.threeDViewCount):
             view = lm.threeDWidget(index).threeDView()
             iren = view.interactor()
+            self.ui.activity_monitor.bind(iren, self.bindings)
             tag = iren.AddObserver("LeftButtonPressEvent", lambda *_, v=view: self._disable_jump(v), 5.0)
             self.bindings.append((iren, tag))
 
@@ -152,12 +238,15 @@ class SliceTools:
                 self.cancel()
                 self.ui.hint(str(exc), True)
                 consumed = True
+            if consumed and key.endswith("ReleaseEvent"):
+                self.ui.activity_monitor.finish_pointer()
             if consumed and caller.GetCommand(tag):
                 caller.GetCommand(tag).SetAbortFlag(1)
         tag = interactor.AddObserver(event, handle, 5.0)
         self.bindings.append((interactor, tag))
 
     def disconnect(self):
+        self.ui.activity_monitor.finish_pointer()
         self.cancel()
         self.box_tags.clear()
         for interactor, tag in self.bindings:
@@ -165,6 +254,7 @@ class SliceTools:
         self.bindings.clear()
 
     def cancel(self):
+        self.pending = None
         self._end_drag()
         if self.move:
             self.move.cancel()
@@ -192,6 +282,7 @@ class SliceTools:
 
     def start(self, mode):
         self.cancel()
+        self.leave_native_window()
         self.mode = mode
         self.ui.mode_changed()
 
@@ -229,10 +320,15 @@ class SliceTools:
         ui, session = self.ui, self.ui.session
         if not session or session.closed or not ui.entered or ui.in_editor():
             return False
-        if event == "MouseMoveEvent" and not (self.drag or self.move):
+        if event == "MouseMoveEvent" and not (self.drag or self.move or self.pending):
+            return False
+        if self.native_window():
+            self.pending = self.click = None
             return False
         if event == "KeyPressEvent":
             key = interactor.GetKeySym()
+            if key in ("Shift_L","Shift_R","Alt_L","Alt_R","Control_L","Control_R"):
+                self.pending = None
             if key == "Escape" and (self.mode or self.move):
                 self.cancel()
                 ui.hint(tr("Canceled"))
@@ -261,9 +357,12 @@ class SliceTools:
             self.swallow = "RightButtonReleaseEvent"
             return True
         xy = tuple(interactor.GetEventPosition())
+        if self.pending and event in ("MouseMoveEvent", "LeftButtonReleaseEvent"):
+            return self._point_motion(w, xy, event, interactor)
         if self.move and event in ("MouseMoveEvent", "LeftButtonReleaseEvent"):
             move = self.move
-            if move.widget != w or move.session is not session:
+            if (move.widget != w or move.session is not session or
+                    w.mrmlSliceCompositeNode().GetBackgroundVolumeID() != session.volume.GetID()):
                 self.cancel()
                 return True
             move.update(xy, self.coords(w, xy, session))
@@ -275,6 +374,9 @@ class SliceTools:
                     self._pick(w, xy, session)
             return True
         if event == "LeftButtonPressEvent":
+            self.pending = None
+            if self.mode and (interactor.GetShiftKey() or interactor.GetControlKey() or interactor.GetAltKey()):
+                return False
             if not self.mode:
                 self.click = None
                 if not (interactor.GetShiftKey() or interactor.GetControlKey() or interactor.GetAltKey()):
@@ -288,21 +390,27 @@ class SliceTools:
                         return True
                     self.click = (w, xy)
                 return False
-            ijk = self.coords(w, xy, session)
-            pos = session.geometry.point(ijk)
+            if w.mrmlSliceCompositeNode().GetBackgroundVolumeID() != session.volume.GetID():
+                return False
             if self.mode in ("box2", "box3"):
+                pos = session.geometry.point(self.coords(w, xy, session))
                 plane = w.mrmlSliceNode().GetSliceToRAS()
                 axis = session.geometry.normal_axis([plane.GetElement(i, 2) for i in range(3)])
                 self.drag = (w, xy, pos, axis)
                 self.preview = RectanglePreview(w, xy)
             else:
-                if self.mode == "point":
-                    ui.commit_point(pos)
-                elif self.mode == "seed":
-                    ui.commit_seed(pos)
-                elif self.mode == "curve":
-                    self.add_vertex(pos)
-                self.swallow = "LeftButtonReleaseEvent"
+                d = session.volume.GetDisplayNode()
+                # Scale by the view in device pixels. Bound CT outliers relative
+                # to the current window, so a small motion cannot wash out the image.
+                sx, sy = interactor.GetSize()
+                span = 1.
+                if d and self.mode == "point":
+                    lo, hi = session.volume.GetImageData().GetScalarRange()
+                    span = min(max(hi-lo, 1.), 3 * max(d.GetWindow(), 1.))
+                self.pending = dict(widget=w, session=session, mode=self.mode, xy=xy, moved=False,
+                                    target=(ui.point_sid, ui.point_key, ui.armed_state) if self.mode == "point" else None,
+                                    sensitivity=(span / max(sx, 250), span / max(sy, 250)),
+                                    window=(d.GetWindow(), d.GetLevel()) if d else None)
             return True
         if event == "MouseMoveEvent" and self.drag:
             if w == self.drag[0]:
@@ -312,7 +420,10 @@ class SliceTools:
             if self.drag:
                 widget, start, pos, axis = self.drag
                 self._end_drag()
-                require(w == widget and all(abs(a-b) >= 3 for a, b in zip(start, xy)),
+                if w != widget or w.mrmlSliceCompositeNode().GetBackgroundVolumeID() != session.volume.GetID():
+                    self.cancel()
+                    return True
+                require(all(abs(a-b) >= 3 for a, b in zip(start, xy)),
                         tr("Hold the left button and drag a rectangle"))
                 end = self.coords(w, xy, session)
                 depth = ui.depth_mm() if self.mode == "box3" else None
@@ -323,7 +434,7 @@ class SliceTools:
             click, self.click = self.click, None
             if click and w == click[0] and max(abs(a-b) for a, b in zip(xy, click[1])) <= 2:
                 self._pick(w, xy, session)
-            return bool(self.mode)
+            return False
         return False
 
     def _pick(self, w, xy, session):

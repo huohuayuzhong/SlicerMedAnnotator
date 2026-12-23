@@ -4,6 +4,7 @@ import math
 import qt
 import slicer
 
+from .activity_ui import command
 from .geometry import toolbar_position
 from .widgets import layout, protect
 
@@ -156,12 +157,14 @@ class MPRTools:
         if s and s.current and s.current["box"]:
             self.ui.locate()
 
+    @command
     def toggle_controls(self):
         self.show_handles = not self.show_handles
         self.ui.update_box_controls()
         self.ui.hint(tr("Handles on. Drag inside to move or drag an edge or corner to resize.") if self.show_handles
                      else tr("Outlines remain visible. Enable Handles to drag boxes again."))
 
+    @command
     def toggle_follow(self):
         self.follow = not self.follow
         self.ui.tools.box_tags.schedule()

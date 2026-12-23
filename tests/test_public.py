@@ -133,7 +133,8 @@ class PublicTests(unittest.TestCase):
             page = Links()
             page.feed(path.read_text(encoding="utf-8"))
             pages[path.resolve()] = page
-        self.assertEqual(len(pages), 6)
+        self.assertEqual(len(pages), 7)
+        self.assertIn((RES / "Help" / "activity.html").resolve(), pages)
         for path, page in pages.items():
             for tag, link in page.links:
                 parsed = urlparse(link)

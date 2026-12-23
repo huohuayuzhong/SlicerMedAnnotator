@@ -1,0 +1,4 @@
+{
+  "choose": "选择 3D Slicer 的桌面快捷方式或安装目录中的 Slicer.exe",
+  "retry": "这个文件无法启动 3D Slicer。请选择安装目录中的 Slicer.exe，或指向它的快捷方式。"
+}

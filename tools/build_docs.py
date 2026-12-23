@@ -24,6 +24,7 @@ SECTIONS = re.compile(r'^<a id="([a-z0-9-]+)"></a>\n## (.+)$', re.MULTILINE)
 def render(markdown, language):
     source = markdown.replace("../../MedAnnotator/Resources/Help/" + language + "/", "")
     source = source.replace("../../MedAnnotator/Resources/Examples/", "../../Examples/")
+    source = source.replace("../../MedAnnotator/Resources/Help/activity.html", "../activity.html")
     source = source.replace("](../../tools/", "](" + REPO + "tools/")
     source = source.replace("](../../MedAnnotator/MedAnnotatorLib/", "](" + REPO + "MedAnnotator/MedAnnotatorLib/")
     source = re.sub(r"\]\((quickstart|reference|format)\.md", r"](\1.html", source)

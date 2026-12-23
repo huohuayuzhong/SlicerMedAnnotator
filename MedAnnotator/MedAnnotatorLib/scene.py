@@ -8,7 +8,9 @@ import vtk
 import slicer
 
 from . import model, masks, bundle
-from .geometry import Geometry, align_document, threshold_in_box
+from .activity import Activity
+from .activity_masks import MaskChanges
+from .geometry import Geometry, align_document, threshold_in_box, tight_crop
 from .guides import Guides
 from .model import require, ValidationError
 
@@ -75,7 +77,7 @@ class Session(Guides):
     All derived nodes use MRML references, not scene-local identifiers in the
     portable format. Event suppression prevents callback cycles during sync.
     """
-    def __init__(self, volume, template, *, document=None, owner=None):
+    def __init__(self, volume, template, *, document=None, owner=None, prior_activity=None):
         self.volume = volume
         self.geometry = geometry_for(volume)
         self.scene = volume.GetScene()
@@ -88,6 +90,8 @@ class Session(Guides):
         self.active = True
         self.editing = True
         self.edit_boxes = True
+        self.layer_mode = "all"
+        self.predicted = False
         self.show_guides = True
         self.dirty = False
         self.path = None
@@ -96,6 +100,11 @@ class Session(Guides):
         self._seg_ids = set()
         self.closed = False
         self.k_reversed = False
+        self.activity = (Activity.restore(owner.GetParameter("Activity")) if owner
+                         else Activity(prior_activity))
+        self.mask_changes = MaskChanges()
+        self._mask_stamps = {}
+        self._mask_pending = False
         if document is None:
             self.case = model.new_case(template, self.source_info(), modality_of(volume))
         else:
@@ -112,6 +121,9 @@ class Session(Guides):
         try:
             if owner:
                 self._restore_refs()
+                for sid in self._seg_ids:
+                    self.mask_changes.load(sid, self.mask(sid))
+                    self._mask_stamps[sid] = self._mask_stamp(sid)
                 if self.k_reversed:
                     self._update_masks()
                 self.dirty = True
@@ -138,7 +150,7 @@ class Session(Guides):
         """Validate in isolation; caller only replaces the existing session on success."""
         with bundle.Bundle(path) as reader:
             doc = reader.case
-            session = cls(volume, doc["template"], document=doc)
+            session = cls(volume, doc["template"], document=doc, prior_activity=reader.activity)
             try:
                 with session.quiet():
                     for obj in doc["instances"]:
@@ -208,6 +220,7 @@ class Session(Guides):
             return
         with slicer.util.NodeModify(self.owner):
             self.owner.SetParameter("Document", model.encode(self.case))
+            self.owner.SetParameter("Activity", model.encode(self.activity.checkpoint()))
             self.owner.SetParameter("Roles", model.encode(list(self.nodes)))
 
     @contextmanager
@@ -265,6 +278,8 @@ class Session(Guides):
             self.owner.SetNodeReferenceID(role.replace(":", "_"), None)
 
     def close(self):
+        self.activity.foreground(False)
+        self.mask_changes = MaskChanges()
         self.closed = True
         self.callback = None
         for role in list(self._events):
@@ -281,7 +296,8 @@ class Session(Guides):
         if self.callback and not self.closed:
             self.callback(reason)
 
-    def changed(self, reason="data"):
+    def changed(self, reason="data", *, step=None):
+        self.activity.edit(step or reason)
         self.dirty = True
         self.case["status"] = "draft"
         self.persist()
@@ -312,6 +328,8 @@ class Session(Guides):
         require(not (self.items or self.case["curves"] or self.case["points"] or self.case["image_values"]),
                 tr("Save a draft of the annotations before starting a new task"))
         self.case = model.new_case(template, self.case["image"], modality_of(self.volume))
+        self.layer_mode = "all"
+        self.predicted = False
         self.path = None
         self.history.clear()
         self.rebuild()
@@ -341,7 +359,11 @@ class Session(Guides):
     def select(self, sid):
         if sid:
             self.instance(sid)
+        if sid != self.selected:
+            self.activity.auxiliary()
         self.selected = sid
+        if sid and self.layer_mode != "all" and not self.show_layer(sid):
+            self.layer_mode = "selected"
         self.refresh_visibility()
         self.notify("selection")
 
@@ -390,10 +412,12 @@ class Session(Guides):
     def set_value(self, sid, key, value):
         self.writable(sid)
         target = self.instance(sid)["values"] if sid else self.case["image_values"]
+        if value == "" or value == []:
+            value = None
         if target.get(key) == value:
             return
         self.remember()
-        if value is None or value == "" or value == []:
+        if value is None:
             target.pop(key, None)
         else:
             target[key] = value
@@ -401,6 +425,7 @@ class Session(Guides):
 
     def delete_instance(self, sid):
         self.writable(sid)
+        self.flush_masks()
         obj = self.instance(sid)
         index = self.items.index(obj)
         if self.mask(sid) is not None:
@@ -436,6 +461,8 @@ class Session(Guides):
         obj = self.instance(sid)
         if box:
             model.validate_box(box, self.geometry.size)
+        if obj["box"] == box:
+            return
         self.remember()
         obj["box"] = copy.deepcopy(box)
         self._sync_box(obj)
@@ -504,7 +531,7 @@ class Session(Guides):
                 continue
             if b and all(a-0.5 <= q <= c-0.5 for a, q, c in zip(b["min_ijk"], ijk, b["max_ijk_exclusive"])):
                 hits.append((int(np.prod(np.subtract(b["max_ijk_exclusive"], b["min_ijk"]))), sid))
-            elif sid in self._seg_ids and masks.segment_at(self.segmentation, sid, ras):
+            elif sid in self._seg_ids and self.show_layer(sid) and masks.segment_at(self.segmentation, sid, ras):
                 hits.append((0, sid))
         order = [sid for _, sid in sorted(hits)]
         if not order:
@@ -520,7 +547,48 @@ class Session(Guides):
         self._watch("seg", seg, seg.SegmentAdded, self._mask_changed)
 
     def _mask_changed(self, _):
-        self.changed("mask")
+        # Several VTK notifications can describe one brush stroke or history change.
+        # Never copy labelmaps from inside a segmentation modification callback.
+        self._mask_pending = True
+        self.notify("mask")
+
+    def _mask_stamp(self, sid):
+        node = self.segmentation
+        segment = node.GetSegmentation().GetSegment(sid)
+        if not segment:
+            return None
+        image = node.GetBinaryLabelmapInternalRepresentation(sid)
+        if not image:
+            return None
+        a = image.GetPointData().GetScalars()
+        return (image.GetMTime(), a.GetMTime() if a else 0, segment.GetLabelValue())
+
+    def flush_masks(self, *, force=False, step="mask"):
+        """Settle changes at gesture boundaries and before saving, including native undo."""
+        if self.closed or not self.segmentation or not (force or self._mask_pending):
+            return False
+        if not self.segmentation.GetScene() or self.scene.IsClosing():
+            return False
+        added = removed = 0
+        with self.quiet():
+            for sid in self._seg_ids:
+                stamp = self._mask_stamp(sid)
+                if stamp is None:
+                    if not self.segmentation.GetSegmentation().GetSegment(sid):
+                        continue  # sync() will reject a segment deleted outside this task.
+                if self._mask_stamps.get(sid) == stamp and not (self._mask_pending and sid == self.selected):
+                    continue
+                crop = self.mask(sid)
+                a, r = self.mask_changes.update(sid, crop)
+                added += a
+                removed += r
+                self._mask_stamps[sid] = stamp
+            self._mask_pending = False
+        if added or removed:
+            self.activity.voxels(added, removed)
+            self.changed("mask", step=step)
+            return True
+        return False
 
     def ensure_segment(self, sid):
         self.writable(sid)
@@ -543,6 +611,8 @@ class Session(Guides):
         if sid in self._seg_ids:
             self.segmentation.GetSegmentation().RemoveSegment(sid)
             self._seg_ids.remove(sid)
+            self._mask_stamps.pop(sid, None)
+            self.activity.voxels(*self.mask_changes.update(sid, None))
 
     def mask(self, sid):
         if sid not in self._seg_ids:
@@ -552,10 +622,19 @@ class Session(Guides):
         return masks.get_crop(self.segmentation, sid, self.geometry)
 
     def set_mask(self, sid, start, data, notify=True):
+        self.flush_masks()
         node = self.ensure_segment(sid)
         with self.quiet():
             masks.set_crop(node, sid, self.geometry, start, data)
-        if notify:
+        self._mask_stamps[sid] = self._mask_stamp(sid)
+        if not notify:
+            self.mask_changes.load(sid, (start, data))
+            return
+        # MODE_REPLACE committed this binary crop. Avoid pulling another copy out of VTK.
+        crop = tight_crop(start, np.asarray(data, dtype=np.uint8))
+        added, removed = self.mask_changes.update(sid, crop)
+        if added or removed:
+            self.activity.voxels(added, removed)
             self.changed("mask")
 
     def threshold(self, sid, low, high, largest=False, seed_ijk=None, before_commit=None):
@@ -576,6 +655,16 @@ class Session(Guides):
         self.set_box(sid, {"min_ijk": start, "max_ijk_exclusive": hi,
                            "slice_axis": 2 if self.geometry.size[2] == 1 else None})
 
+    def show_layer(self, sid):
+        """Display filters are transient and never change instance visibility in the bundle."""
+        if self.layer_mode == "selected":
+            return sid == self.selected
+        if self.layer_mode == "none":
+            return False
+        if self.layer_mode.startswith("class:"):
+            return self.instance(sid)["class_id"] == self.layer_mode[6:]
+        return True
+
     def refresh_visibility(self):
         with self.quiet():
             for role, node in self.nodes.items():
@@ -587,7 +676,7 @@ class Session(Guides):
                     d = node.GetDisplayNode()
                     d.SetVisibility(self.active)
                     for sid in self._seg_ids:
-                        d.SetSegmentVisibility(sid, sid not in self.hidden)
+                        d.SetSegmentVisibility(sid, sid not in self.hidden and self.show_layer(sid))
                     continue
                 sid = parts[1] if kind != "curve" and parts[1] != "image" else None
                 visible = self.active and sid not in self.hidden
@@ -646,6 +735,8 @@ class Session(Guides):
                     require(set(node.GetSegmentation().GetSegmentIDs()) == self._seg_ids,
                             tr("Segments were added or removed outside MedAnnotator. Restore the original instances before saving."))
 
+        self.flush_masks(force=True)
+
     def _update_masks(self):
         for obj in self.items:
             crop = self.mask(obj["id"])
@@ -656,10 +747,13 @@ class Session(Guides):
         self._update_masks()
         return model.review(self.case)
 
-    def save(self, path, complete=False):
+    def save(self, path, complete=False, *, before_replace=None):
         self.sync()
         self.check_source()
-        doc = bundle.write_bundle(path, self.case, self.mask, complete)
+        record = self.activity.prepare(complete, self.mask_changes.net_changed())
+        doc = bundle.write_bundle(path, self.case, self.mask, complete, activity=record,
+                                  before_replace=before_replace)
+        self.activity.committed(record)
         self.case["status"] = doc["status"]
         for obj, saved in zip(self.items, doc["instances"]):
             obj["mask"] = saved["mask"]

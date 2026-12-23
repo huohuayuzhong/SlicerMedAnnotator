@@ -1,6 +1,8 @@
 """Source selection, explicit file saves, task switching and quality control."""
 import copy
+import hashlib
 from pathlib import Path
+from .activity_ui import command
 from .i18n import tr, template_view, language
 import qt
 import slicer
@@ -25,6 +27,8 @@ class Tasks:
                 if old is self.session:
                     self.tools.cancel()
                     self.detach_editor()
+                    self.activity_monitor.pause()
+                    self.restore_grayscale()
                     self.session = None
                 old.active = False
                 old.refresh_visibility()
@@ -50,14 +54,90 @@ class Tasks:
         if selected and (not self.session or self.session.volume != selected):
             self.switch_to(selected)
 
+    @staticmethod
+    def volume_state(s):
+        if not s or s.closed:
+            return tr("Not opened"), ""
+        if s.dirty:
+            state = tr("Unsaved")
+        elif s.case["status"] == "complete":
+            state = tr("Complete")
+        elif getattr(s, "predicted", False) and not s.path:
+            state = tr("To review")
+        else:
+            state = tr("Draft saved") if s.path else tr("Opened")
+        spec, _ = s.point_group()
+        linked = s.point_fields()
+        total = sum(p.get("required", True) or p["id"] in linked for p in spec["points"])
+        if total:
+            info = f"{total - len(s.point_missing())}/{total}"
+        elif s.items:
+            info = tr("1 instance") if len(s.items) == 1 else tr("{0} instances", len(s.items))
+        else:
+            info = ""
+        return state, info
+
+    def volume_row(self, index):
+        v = self.volumes[index]
+        key = v.GetID()
+        if key not in self.volume_numbers:
+            self.volume_numbers[key] = len(self.volume_numbers) + 1
+        s = self.sessions.get(key)
+        state, progress = self.volume_state(s)
+        number = f"#{self.volume_numbers[key]:03d}"
+        depth = v.GetImageData().GetDimensions()[2]
+        size = tr("{0} slices", depth) if depth > 1 else tr("Single frame")
+        uid = (v.GetAttribute("DICOM.instanceUIDs") or "").split(None, 1)
+        storage = v.GetStorageNode()
+        file = storage.GetFileName() if storage and not uid else None
+        name = Path(file).name if file else v.GetName()
+        if uid:
+            code = hashlib.sha256(uid[0].encode()).hexdigest()[:6].upper()
+            name = f"{code}  {name}"
+        if getattr(s, "dr_queue", None):
+            work, position = s.dr_queue
+            number = f"#{position+1:03d}"
+            name = work.rows[position].key
+            text = "  ".join(x for x in (number, name, state, progress) if x)
+            details = [text, tr("The number is the position in this batch. Check the case ID.")]
+        else:
+            text = "  ".join(x for x in (number, state, progress, name, size) if x)
+            details = [text, tr("Numbers are local to this scene. Not opened means you have not started a task on this image.")]
+        if file and name != v.GetName():
+            details.append(tr("Scene name  ") + v.GetName())
+        if s:
+            details.append(template_view(s.template)["name"])
+            if s.point_fields():
+                details.append(tr("Reviewed {0}, placed {1}", progress, len(s.case["points"])))
+            if s.path:
+                details.append(tr("Bundle  ") + Path(s.path).name)
+        return text, "\n".join(details), state
+
+    def refresh_volume_row(self, idx=None):
+        c = self.vol_pick
+        if idx is None:
+            idx = c.currentIndex
+            if (idx < 0 or idx >= len(self.volumes) or not self.session
+                    or self.volumes[idx] != self.session.volume or c.count != len(self.volumes)):
+                return
+        text, tip, state = self.volume_row(idx)
+        dark = c.palette.color(qt.QPalette.Base).lightness() < 128
+        colors = ({tr("Complete"): "#64E2CA", tr("Unsaved"): "#FFBA77", tr("Draft saved"): "#91C4FF"} if dark else
+                  {tr("Complete"): "#08796E", tr("Unsaved"): "#A7530B", tr("Draft saved"): "#28639E"})
+        with blocked(c):
+            c.setItemText(idx, text)
+            c.setItemData(idx, tip, qt.Qt.ToolTipRole)
+            brush = qt.QBrush(qt.QColor(colors[state])) if state in colors else None
+            c.setItemData(idx, brush, qt.Qt.ForegroundRole)
+            if idx == c.currentIndex:
+                c.toolTip = tip
+
     def sync_volume_pick(self):
-        names = []
-        for v in self.volumes:
-            n = v.GetImageData().GetDimensions()[2]
-            names.append(tr("{0}  ·  {1} slices", v.GetName(), n) if n > 1 else tr("{0}  ·  single frame", v.GetName()))
         idx = self.volumes.index(self.session.volume) if self.session and self.session.volume in self.volumes else -1
-        fill_combo(self.vol_pick, names or [tr("Select image")], idx)
-        self.vol_pick.toolTip = names[idx] if idx >= 0 else tr("Choose the image to annotate")
+        fill_combo(self.vol_pick, [""] * len(self.volumes) or [tr("Select image")], idx)
+        self.vol_pick.toolTip = tr("Choose the image to annotate")
+        for row_idx in range(len(self.volumes)):
+            self.refresh_volume_row(row_idx)
 
     def volume_selected(self, idx):
         if not self.refreshing and 0 <= idx < len(self.volumes):
@@ -120,9 +200,14 @@ class Tasks:
             self.sync_volume_pick()
 
     def set_active(self, s):
+        self.activity_monitor.pause()
+        if self.session and not self.session.closed:
+            self.session.flush_masks()
         self.tools.cancel()
         self.detach_editor()
         if self.session and self.session is not s:
+            if self.session.volume != s.volume:
+                self.restore_grayscale()
             self.stop_surface()
             self.session.active = False
             self.session.callback = None
@@ -130,7 +215,8 @@ class Tasks:
         self.session = s
         self.sessions[s.volume.GetID()] = s
         s.active = True
-        s.editing = self.entered
+        self.activity_monitor.refresh()
+        s.editing = self.entered and not self.tools.native_window()
         s.callback = self.on_change
         s.refresh_visibility()
         self.template_index = self.add_template(s.template)
@@ -223,7 +309,7 @@ class Tasks:
         window = None
         if modality == "CT":
             window = {"name": tr("Lung"), "width": 1500, "level": -600}
-        self.apply_window(window)
+        self.apply_window(window, _automatic=True)
         if key == "DRDraft":
             self.hint(tr("Practice  ·  The right ankle center is missing. Click Review to add it."), True)
         elif key == "CT" and not filled:
@@ -246,11 +332,11 @@ class Tasks:
                 self.last_dir = previous_dir
         if three:
             self.tabs.currentIndex = self.INSTANCES
-            self.apply_window({"name":tr("Lung"), "width":1500, "level":-600})
+            self.apply_window({"name":tr("Lung"), "width":1500, "level":-600}, _automatic=True)
             self.hint(tr("Practice  ·  Click 3D box and drag a rectangle around a bright spot."))
         else:
             self.tabs.currentIndex = self.POINTS
-            self.apply_window(None)
+            self.apply_window(None, _automatic=True)
             self.hint(tr("Practice  ·  Click Fill missing and mark all six circle centers."))
         if filled:
             self.hint(tr("Example  ·  Click a box to switch instances and edit attributes or masks.") if three else
@@ -305,7 +391,9 @@ class Tasks:
             return
         self.choose_template(self.templates[idx])
 
+    @command
     def choose_template(self, template):
+        require(not getattr(self.session, "dr_queue", None), tr("Use Batch to start a different task."))
         idx = self.add_template(template)
         s = self.session
         try:
@@ -359,23 +447,80 @@ class Tasks:
             bundle.write_template(p, t)
             self.hint(tr("Template saved  ·  ") + Path(p).name)
 
+    @command
     def fit(self):
         if self.session:
             self.cancel_tool()
             views.show_volume(self.session.volume, layout=self.lm.layout)
 
+    @command
     def single_view(self):
         if self.session:
             self.cancel_tool()
             views.show_volume(self.session.volume, layout=slicer.vtkMRMLLayoutNode.SlicerLayoutOneUpRedSliceView)
 
+    @command
     def multi_view(self):
         if self.session:
             self.cancel_tool()
             views.show_volume(self.session.volume, layout=slicer.vtkMRMLLayoutNode.SlicerLayoutFourUpView)
 
+    def enable_inversion(self):
+        display, old, applied = views.invert_grayscale(self.session.volume)
+        observer = display.AddObserver("ModifiedEvent", self.on_display_change)
+        self.inverted_display = display, old, applied, observer
+
+    def on_display_change(self, display, event):
+        current = self.inverted_display
+        if current and current[0] == display and display.GetColorNodeID() != current[2]:
+            self.restore_grayscale(restore=False)
+            if self.session and not self.disposed and not self.closing:
+                self.refresh_view_action()
+
+    def restore_grayscale(self, restore=True):
+        """Release the observer and undo only our own display override."""
+        current, self.inverted_display = self.inverted_display, None
+        if current:
+            display, old, applied, observer = current
+            display.RemoveObserver(observer)
+            scene = display.GetScene()
+            if restore and scene and display.GetColorNodeID() == applied and scene.GetNodeByID(old):
+                display.SetAndObserveColorNodeID(old)
+
+    def refresh_view_action(self):
+        s, b = self.session, self.multi_button
+        single = s.geometry.size[2] == 1
+        current = self.inverted_display
+        if current and (current[0] != s.volume.GetDisplayNode() or current[0].GetColorNodeID() != current[2]):
+            self.restore_grayscale()
+        b.setCheckable(single)
+        b.checked = bool(single and self.inverted_display)
+        b.text = tr("Invert") if single else tr("Quad")
+        b.toolTip = ((tr("Click to restore the original grayscale with the current width and level.") if b.checked else
+                      tr("Invert the grayscale display until you change images. Source pixels and annotations stay intact."))
+                     if single else tr("Show three orthogonal slices and the 3D view."))
+
+    @command
+    def view_action(self):
+        self.require_session()
+        s = self.session
+        if s.geometry.size[2] != 1:
+            return self.multi_view()
+        self.tools.pending = None
+        try:
+            if self.inverted_display:
+                self.restore_grayscale()
+                self.hint(tr("Grayscale restored. The current window is unchanged."))
+            else:
+                self.enable_inversion()
+                self.hint(tr("Grayscale inverted. Click Invert again to restore it."))
+        finally:
+            self.refresh_view_action()
+
+    @command
     def apply_window(self, item):
         self.require_session()
+        self.tools.pending = None
         if item:
             views.window_level(self.session.volume, item["width"], item["level"])
             self.hint(tr("{0}  ·  Width {1:g}   Level {2:g}", item['name'], item['width'], item['level']))
@@ -383,14 +528,17 @@ class Tasks:
             views.window_level(self.session.volume)
             self.hint(tr("Automatic window and level enabled"))
 
+    @command
     def recall_window(self):
         if self.custom_window is None:
             self.adjust_window()
         else:
             self.apply_window(self.custom_window)
 
+    @command
     def adjust_window(self):
         self.require_session()
+        self.tools.pending = None
         v = self.session.volume
         display = v.GetDisplayNode()
         old = (display.GetWindow(), display.GetLevel())
@@ -470,6 +618,7 @@ class Tasks:
                         s.select(obj["id"])
                         break
 
+    @command
     def quality(self):
         if not self.session:
             return False
@@ -511,7 +660,7 @@ class Tasks:
     def save_draft(self):
         if not self.session:
             return
-        s = self.visits()
+        self.visits()
         missing = self.point_omissions()
         if missing and not confirm(tr("Missing landmarks"), tr("These landmarks are missing\n") +
                          "\n".join(m[2] for m in missing) + tr("\n\nSave a draft and finish later."), tr("Save anyway"), tr("Return to points")):
@@ -520,16 +669,32 @@ class Tasks:
         self.write_result(False)
 
     def finish(self):
-        if self.quality():
+        if self.quality(_automatic=True):
             self.write_result(True)
 
     def write_result(self, complete):
         s = self.session
+        if getattr(s, "dr_queue", None):
+            from .dr_ui import write_entry
+            work, index = s.dr_queue
+            entry = work.rows[index]
+            if entry.state == "complete" and not confirm(
+                    tr("Already complete"), tr("Back up this completed result and replace it?"), tr("Back up and update")):
+                return False
+            with busy():
+                self.activity_monitor.finish_pointer()
+                self.activity_monitor.refresh()
+                write_entry(s, complete)
+            self.refresh_status()
+            self.hint(entry.status_text() + "  ·  " + entry.result.name)
+            return True
         stem = s.template["id"] + "-" + s.case["image"]["sha256"][:10] + ("-done" if complete else "-draft")
         path = self.save_path(tr("Export") if complete else tr("Save a draft"), stem, bundle.SUFFIX)
         if not path:
             return
         with busy():
+            self.activity_monitor.finish_pointer()
+            self.activity_monitor.refresh()
             s.save(path, complete)
         self.hint((tr("Completed  ·  ") if complete else tr("Draft saved  ·  ")) + Path(path).name)
 
@@ -541,6 +706,7 @@ class Tasks:
             self.load_path(p)
 
     def load_path(self, path):
+        require(not getattr(self.session, "dr_queue", None), tr("The batch loads saved annotations automatically."))
         self.flush_fields()
         old = self.session
         if old.dirty and not confirm(tr("Load annotations"), tr("Loading this bundle will replace unsaved changes to the current image."), tr("Replace")):
@@ -557,9 +723,15 @@ class Tasks:
 
     @staticmethod
     def manual_url(filename="reference.html", anchor=None):
-        require(filename in ("quickstart.html", "reference.html", "format.html"), tr("Unknown help page"))
+        require(filename in ("quickstart.html", "reference.html", "format.html", "activity.html"), tr("Unknown help page"))
         module = Path(__file__).resolve().parents[1]
-        paths = (module / "Resources" / "Help" / ("zh" if language() == "zh" else "en") / filename,)
+        help_dir = module / "Resources" / "Help"
+        lang = "zh" if language() == "zh" else "en"
+        if filename == "activity.html":
+            anchor = lang
+        else:
+            help_dir = help_dir / lang
+        paths = (help_dir / filename,)
         for path in paths:
             if path.is_file():
                 url = qt.QUrl.fromLocalFile(str(path))
@@ -577,8 +749,8 @@ class Tasks:
         d, form = dialog(tr("MedAnnotator · Quick help"), 490)
         form.setSpacing(6)
         for heading, detail in (
-            (tr("One task per image"), tr("Load a grayscale image using Open or DICOM, then select a template. Hover over buttons for instructions.")),
-            (tr("W/L"), tr("Preview width and level in W/L, then click Apply and remember. Custom recalls this setting until Slicer closes.")),
+            (tr("Choose an image"), tr("The list shows progress for this scene. Use Batch to open a radiograph folder or ZIP and resume from a results folder.")),
+            (tr("W/L and Invert"), tr("Click for a point or drag to adjust W/L. The toolbar pauses annotation. Click Return to annotation to resume. Invert flips a single frame until you change images.")),
             (tr("Drawing and editing boxes"), tr("Draw in Instances. Click inside to select, or click again to cycle overlapping boxes. Drag inside to move or drag handles to resize.")),
             (tr("Slice controls"), tr("Center jumps to the box. Handles toggles editing while keeping the outlines. Follow moves other planes as you drag. Esc restores the previous state.")),
             (tr("Outlines and masks"), tr("Select an instance or start a new mask. Try Box threshold and refine with Paint or Erase. Stop the tool before changing instances.")),
@@ -595,6 +767,9 @@ class Tasks:
         parser = button(tr("File format"), lambda: self.open_manual("format.html"),
                         tip=tr("View the bundle format, example JSON and Python parsing code."))
         parser.objectName = "MedAnnotatorFormat"
-        form.addLayout(row(quick, manual, parser, None, button(tr("Got it"), d.accept)))
+        report = button(tr("Activity"), lambda: self.open_manual("activity.html"),
+                        tip=tr("Review time, steps and voxel changes from local bundles and export CSV."))
+        report.objectName = "MedAnnotatorActivity"
+        form.addLayout(row(quick, manual, parser, report, None, button(tr("Got it"), d.accept)))
         form.addWidget(credit_label())
         d.exec_()

@@ -16,7 +16,7 @@
 <div class="layout"><aside>
 <div class="tools" hidden><input type="search" id="filter" placeholder="Filter sections" aria-label="Filter sections">
 <button type="button" id="print">Print</button></div>
-<nav id="contents"><a href="#run">Validate a bundle in a terminal</a><a href="#contents">Archive and manifest</a><a href="#templates">Labels and connections</a><a href="#geometry">Coordinates and box math</a><a href="#masks">Restore cropped masks</a><a href="#pairing">Verify the image pair</a><a href="#fixtures">Expected reader results</a></nav>
+<nav id="contents"><a href="#run">Validate a bundle in a terminal</a><a href="#contents">Archive and manifest</a><a href="#templates">Labels and connections</a><a href="#geometry">Coordinates and box math</a><a href="#masks">Restore cropped masks</a><a href="#pairing">Verify the image pair</a><a href="#batch-input">Batch inputs and saved results</a><a href="#activity">Local activity summaries</a><a href="#fixtures">Expected reader results</a></nav>
 <p id="empty" hidden role="status">No matching sections</p>
 </aside>
 <main><h1>Annotation bundle format v1</h1>
@@ -181,6 +181,105 @@ def validate_pair(path, pixels_kji, ijk_to_ras):
         return reader.verify()
 </code></pre>
 <p>Without <code>expected</code> the reader checks internal integrity only. Select complete cases explicitly in dataset code. Integrity checks cannot establish clinical correctness. The manifest limit is 16 MiB, standalone template limit 1 MiB, per-crop limit 512 MiB and aggregate uncompressed mask limit 2 GiB. Cases support up to 2,048 instances and 512 free paths.</p>
+</section><section id="batch-input"><h2>Batch inputs and saved results</h2>
+<ul>
+<li>Use one single-frame grayscale CR, DX or DR DICOM per <code>.dcm</code> file. The batch reader accepts 8 or 16 allocated bits, MONOCHROME1 or MONOCHROME2 and positive Pixel Spacing or Imager Pixel Spacing. It uses identity axes and zero origin when orientation and position are absent. Check orientation against the original image.</li>
+<li>Use unique case IDs of 1–128 letters, digits, underscores, hyphens or dots. Avoid leading or trailing dots. Matching ignores case. Place masks next to the image. The reader checks for an exact name first, then a unique ID followed by an underscore and a group name. It reports ambiguous matches. Each input file is limited to 128 MiB.</li>
+<li>A <code>.seg.nrrd</code> must hold an embedded 3D scalar label map with one slice on the full image grid, LPS space and raw or gzip data. Use unsigned 8-bit or 16-bit labels. Specify the endianness for 16-bit labels. Size, spacing, origin and orientation must match. Export groups with overlaps to separate files. The reader never resizes masks to force a match.</li>
+<li>Set each <code>SegmentN_Name</code> to a template class ID, or to a unique original class name in the JSON. The display translation may differ. Use a distinct positive <code>SegmentN_LabelValue</code> per segment in the file and layer 0. Background is 0.</li>
+<li><a href="reference.html#batch">Review the batch</a> and save one <code>&lt;case&gt;_&lt;template-id&gt;.medanno.zip</code> per case and template. A matched pre-annotation still needs review. Use the status inside the saved bundle to identify completed tasks. Display inversion and the mask filter leave the source image and mask values intact.</li>
+</ul>
+</section><section id="activity"><h2>Local activity summaries</h2>
+<p>Select <strong>Help → Activity</strong> and drop the original <code>.medanno.zip</code> bundles into the offline page. Click a file name for its save history. Switch between task totals and the latest session. On-screen times are local. CSV contains both scopes, UTC timestamps and durations in milliseconds. You can omit file names from the CSV.</p>
+<p>Since 1.5.0, saving a draft or exporting a completed task stores an optional UTF-8 JSON object in the ZIP archive comment (<code>ZipFile.comment</code>). The schema is <code>medannotator.activity/v1</code>. The nine manifest fields and archive member list are unchanged. Inside <code>with Bundle(path) as reader</code>, <code>reader.activity</code> is a validated dictionary or <code>None</code> for missing or invalid metadata. Original examples and legacy bundles have no activity history. Keep the original archive. Repacking or resaving with an older version may strip the comment.</p>
+<h3>Offline export</h3>
+<pre><code class="language-shell">python tools/export_activity.py result.medanno.zip
+python tools/export_activity.py results -o activity.csv
+python tools/export_activity.py results --all-saves -o snapshots.csv
+</code></pre>
+<p>The exporter uses the Python standard library. It accepts files or directories, searches directories recursively and prints a JSON array if no new CSV file is specified. By default it keeps the latest <code>saved_at</code> per <code>task_id</code> and breaks ties by <code>save_count</code>. Use <code>--all-saves</code> to inspect divergent copies of a shared draft. Do not sum cumulative values from multiple snapshots of the same task.</p>
+<h3>Top-level fields</h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>task_id</code></td>
+<td>Random ID for the task, retained across saves and reloads. It does not identify a person.</td>
+</tr>
+<tr>
+<td><code>first_opened_at</code>, <code>opened_at</code>, <code>saved_at</code></td>
+<td>First known opening, most recent opening and snapshot time immediately before writing. UTC strings with millisecond precision and a trailing Z.</td>
+</tr>
+<tr>
+<td><code>open_count</code>, <code>save_count</code></td>
+<td>Number of opens and successful saves through this snapshot. Selecting an already open task does not reopen it. Cancelled or failed saves do not increment the count.</td>
+</tr>
+<tr>
+<td><code>recent_saves</code></td>
+<td>Last 64 successful saves, oldest first. Each stores <code>opened_at</code>, <code>saved_at</code> and <code>status</code> (<code>draft</code> or <code>complete</code>). Older saves still contribute to totals.</td>
+</tr>
+<tr>
+<td><code>idle_timeout_ms</code></td>
+<td>60000. A foreground action starts or renews a 60-second interval. Leaving the foreground ends it immediately.</td>
+</tr>
+<tr>
+<td><code>net_changed_voxels</code></td>
+<td>Symmetric difference between each opening and current instance mask, summed over instances in the latest session.</td>
+</tr>
+</tbody>
+</table>
+<h3>Counters in totals and session</h3>
+<p><code>totals</code> covers all tracked sessions. <code>session</code> begins at task creation or import. Saving again does not reset the session. Time between closing and reopening is excluded. CSV uses unprefixed totals and <code>session_</code> columns.</p>
+<table>
+<thead>
+<tr>
+<th>Counter</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>elapsed_ms</code></td>
+<td>Elapsed monotonic time while open, including background and idle time. On Windows the clock normally excludes standby and hibernation.</td>
+</tr>
+<tr>
+<td><code>window_active_ms</code></td>
+<td>Time with the task selected, the workbench open and the Slicer main window in front. Switching tasks, leaving the module or opening the DICOM browser pauses this clock.</td>
+</tr>
+<tr>
+<td><code>active_ms</code></td>
+<td>Estimated active time within foreground intervals. Excludes time before the first action, after 60 idle seconds and while focus is lost. Quiet reading can be underestimated.</td>
+</tr>
+<tr>
+<td><code>total_steps</code></td>
+<td>Recognized edits and interactions, including tool and tab selection, navigation, windowing and view clicks or drags. A stroke or drag counts once. Consecutive wheel events in a view merge within 250 ms. Automatic refresh, loading, saving and pointer hover add no steps.</td>
+</tr>
+<tr>
+<td><code>effective_steps</code></td>
+<td>Changes to labels, properties, boxes, points, paths, instances or masks, including successful undo and redo. Changes to the display and unchanged edits are excluded.</td>
+</tr>
+<tr>
+<td><code>undo_steps</code>, <code>redo_steps</code></td>
+<td>Subsets of effective steps recorded through workbench history commands.</td>
+</tr>
+<tr>
+<td><code>added_voxels</code>, <code>removed_voxels</code></td>
+<td>Foreground additions and removals per instance at each committed change. Deleting an instance removes its foreground.</td>
+</tr>
+<tr>
+<td><code>changed_voxels</code></td>
+<td>Cumulative sum of additions and removals. Repeated edits count each time. Overlapping instances are independent.</td>
+</tr>
+</tbody>
+</table>
+<p>Adding 100 voxels, erasing 20 and undoing the erasure yields 120 added, 20 removed, 140 cumulative changes and 100 net changes. Reloading and saving without edits starts a session with zero changes but preserves the 140 cumulative changes.</p>
+<p>Only local counts are saved. The summary omits identities, raw input events, pointer paths and image paths. There is no upload. File names, timestamps and annotations may still be sensitive. Edits made in other modules may be reconciled as a single change. The counters are estimates for workflow analysis, not quality scores or tamper-proof audit logs.</p>
+<p>The exporter reports <code>ok</code>, <code>no_activity</code>, <code>invalid_activity</code> or <code>invalid_bundle</code> in <code>result</code>. Unknown counts stay blank. To verify annotation content and masks use <code>tools/read_annotation.py</code> separately.</p>
 </section><section id="fixtures"><h2>Expected reader results</h2>
 <table>
 <thead>

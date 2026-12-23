@@ -1,19 +1,63 @@
-# MedAnnotator 1.4.0 测试说明
+# MedAnnotator 1.6.1 测试说明
 
 [English](../en/testing.md) · [安装方法](../../README.zh-CN.md) · [贡献说明](../../CONTRIBUTING.md#中文)
 
-## Windows 实测范围
+## 1.6.1 Windows 回归测试
+
+在 Slicer 5.10.0、5.12.4 上分别运行下列测试。默认套件覆盖影像进度、落点与拖动调窗、工具栏切换、黑白反色、批量配对和草稿恢复。主窗口用例还覆盖离开模块后返回、切换 DICOM 布局和复核中切换语言。请只在单独的测试进程中使用合成数据。
+
+独立测试的开发环境需要 NumPy、pydicom 3。压缩影像测试还要安装支持无损 JPEG 编码的 imagecodecs。请在 Slicer 外部用新目录生成样本，保留 Slicer 自带 Python 环境。在 PowerShell 中将下列路径替换为待测版本，后两组用例在无主窗口模式下运行。
+
+```powershell
+$exe = "$env:ProgramData\slicer.org\3D Slicer 5.12.4\Slicer.exe"
+python tests/make_dr_compressed.py .work/codec-fixtures
+try {
+    $env:MA_SUITE = 'slicer_*.py'
+    .\tests\Run-SlicerTests.ps1 -Slicer $exe
+    $env:MA_SUITE = 'native_feedback.py'
+    .\tests\Run-SlicerTests.ps1 -Slicer $exe -Headless
+    $env:MA_SUITE = 'dr_compressed.py'
+    .\tests\Run-SlicerTests.ps1 -Slicer $exe -Headless
+} finally {
+    Remove-Item Env:MA_SUITE -ErrorAction SilentlyContinue
+}
+```
+
+## 1.5.0 操作统计
+
+Windows x64 独立测试 47 项通过。Slicer 5.12.4 和 5.10.0 在无主窗口的临时测试进程中各通过 20 项合成数据测试，包括连续画笔、真实分割编辑器撤销重做、任务切换、失焦、标注包和场景恢复。另测了模拟休眠和系统时间回拨、随机掩膜差分、旧包、离线报告和 CSV。未使用真实患者数据，未在可见桌面重复旧版的全部界面测试。
+
+运行 `python -m unittest discover -s tests -p "test_*.py"` 可验证独立部分。以独立 Slicer 测试进程选择 `slicer_activity.py` 可验证原生交互。统计定义见[操作统计](format.md#activity)。
+
+## 1.4.0 Windows 实测范围
 
 下表记录 Windows x64 上的本地测试。独立测试使用 Python 3.13 和 NumPy，界面测试在专用的 Slicer 进程中使用合成体模。
 
 | 环境 | 结果 | 范围 |
 | --- | --- | --- |
-| Python 3.13 | 32 项通过 | 几何、模板、掩膜、逐点状态、标注包、影像配对、异常输入、双语数据隔离、文档示例与链接 |
+| Python 3.13 | 37 项通过 | 几何、模板、掩膜、逐点状态、标注包、影像配对、异常输入、双语数据隔离、文档与 Windows 启动器 |
 | Slicer 5.10.0 | 39 项通过，1 项可选跳过 | 脚本模块、原生工具、离屏交互 |
 | Slicer 5.12.4 | 39 项通过，1 项可选跳过 | 推荐的稳定版，同一套回归 |
 | Slicer 5.13.0 预览版，2026-12-13 | 39 项通过，1 项可选跳过 | Qt 6 和 PythonQt，同一套回归，仅代表该次构建 |
 
 跳过的项目需要自行指定本地影像，公开测试无需提供实际病例。平片测试会生成单帧 DICOM。插件也包含可在 Slicer 中运行的模块自测。上述测试无法判断标注质量或临床准确性。macOS、Linux、其他版本、不同真实设备数据及低配置电脑性能均未在本机验证。
+
+## Windows 启动器
+
+运行 `Start-MedAnnotator.cmd --locate` 仅显示将使用的程序，`--choose` 可重新选择。启动器依次检查拖入的文件、已有的 `SLICER_EXECUTABLE` 和当前账户记住的路径。删除 `%LOCALAPPDATA%\MedAnnotator\slicer-path.txt` 即可清除手选记录。路径失效时自动检查 Windows 安装记录、常见目录、PATH、桌面和开始菜单快捷方式。自动查找优先稳定版，并检查 Slicer 启动所需的文件。快捷方式的附带参数会被忽略。电脑无法运行 PowerShell 时，可直接拖入 Slicer.exe 或按 README 的方法手动添加模块。
+
+启动器测试覆盖路径失效、手动指定路径、快捷方式、误选其他程序和版本号排序。常驻测试须在独立测试进程中进行。在源码根目录运行以下命令。第二次启动复用 Slicer 的临时测试设置，不传模块路径。不要同时运行使用同一临时设置的其他 Slicer 测试。
+
+```powershell
+$exe = "$env:ProgramData\slicer.org\3D Slicer 5.12.4\Slicer.exe"
+Start-Process $exe -Wait -WindowStyle Hidden -ArgumentList '--testing --no-splash --additional-module-paths MedAnnotator --python-script tests/slicer_registration.py'
+$env:MA_TEST_REOPEN = '1'
+try {
+    Start-Process $exe -Wait -WindowStyle Hidden -ArgumentList '--testing --keep-temporary-settings --no-splash --python-script tests/slicer_registration.py'
+} finally { Remove-Item Env:MA_TEST_REOPEN }
+```
+
+检查 `register-result.txt` 和 `reopen-result.txt` 是否以 `PASS` 结束。测试直接操作 Slicer 确认框，覆盖取消、保留原有路径、识别另一副本、重复添加和重新打开。上表预览版结果来自模块测试。新版启动器实测版本为 5.10.0 和 5.12.4。
 
 ## 独立测试
 

@@ -372,6 +372,7 @@ class Fields(qt.QWidget):
         else:
             control = qt.QLineEdit()
             control.maxLength = 500
+            control.connect("textEdited(QString)", lambda *_: session.activity.touch())
             control.text = "" if selected is None else str(selected)
             if f["type"] == "number":
                 control.placeholderText = " ".join(

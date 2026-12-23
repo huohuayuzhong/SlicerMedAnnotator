@@ -139,6 +139,64 @@ def validate_pair(path, pixels_kji, ijk_to_ras):
 
 Without `expected` the reader checks internal integrity only. Select complete cases explicitly in dataset code. Integrity checks cannot establish clinical correctness. The manifest limit is 16 MiB, standalone template limit 1 MiB, per-crop limit 512 MiB and aggregate uncompressed mask limit 2 GiB. Cases support up to 2,048 instances and 512 free paths.
 
+<a id="batch-input"></a>
+## Batch inputs and saved results
+
+- Use one single-frame grayscale CR, DX or DR DICOM per `.dcm` file. The batch reader accepts 8 or 16 allocated bits, MONOCHROME1 or MONOCHROME2 and positive Pixel Spacing or Imager Pixel Spacing. It uses identity axes and zero origin when orientation and position are absent. Check orientation against the original image.
+- Use unique case IDs of 1–128 letters, digits, underscores, hyphens or dots. Avoid leading or trailing dots. Matching ignores case. Place masks next to the image. The reader checks for an exact name first, then a unique ID followed by an underscore and a group name. It reports ambiguous matches. Each input file is limited to 128 MiB.
+- A `.seg.nrrd` must hold an embedded 3D scalar label map with one slice on the full image grid, LPS space and raw or gzip data. Use unsigned 8-bit or 16-bit labels. Specify the endianness for 16-bit labels. Size, spacing, origin and orientation must match. Export groups with overlaps to separate files. The reader never resizes masks to force a match.
+- Set each `SegmentN_Name` to a template class ID, or to a unique original class name in the JSON. The display translation may differ. Use a distinct positive `SegmentN_LabelValue` per segment in the file and layer 0. Background is 0.
+- [Review the batch](reference.md#batch) and save one `<case>_<template-id>.medanno.zip` per case and template. A matched pre-annotation still needs review. Use the status inside the saved bundle to identify completed tasks. Display inversion and the mask filter leave the source image and mask values intact.
+
+<a id="activity"></a>
+## Local activity summaries
+
+Select **Help → Activity** and drop the original `.medanno.zip` bundles into the offline page. Click a file name for its save history. Switch between task totals and the latest session. On-screen times are local. CSV contains both scopes, UTC timestamps and durations in milliseconds. You can omit file names from the CSV.
+
+Since 1.5.0, saving a draft or exporting a completed task stores an optional UTF-8 JSON object in the ZIP archive comment (`ZipFile.comment`). The schema is `medannotator.activity/v1`. The nine manifest fields and archive member list are unchanged. Inside `with Bundle(path) as reader`, `reader.activity` is a validated dictionary or `None` for missing or invalid metadata. Original examples and legacy bundles have no activity history. Keep the original archive. Repacking or resaving with an older version may strip the comment.
+
+### Offline export
+
+```shell
+python tools/export_activity.py result.medanno.zip
+python tools/export_activity.py results -o activity.csv
+python tools/export_activity.py results --all-saves -o snapshots.csv
+```
+
+The exporter uses the Python standard library. It accepts files or directories, searches directories recursively and prints a JSON array if no new CSV file is specified. By default it keeps the latest `saved_at` per `task_id` and breaks ties by `save_count`. Use `--all-saves` to inspect divergent copies of a shared draft. Do not sum cumulative values from multiple snapshots of the same task.
+
+### Top-level fields
+
+| Field | Meaning |
+| --- | --- |
+| `task_id` | Random ID for the task, retained across saves and reloads. It does not identify a person. |
+| `first_opened_at`, `opened_at`, `saved_at` | First known opening, most recent opening and snapshot time immediately before writing. UTC strings with millisecond precision and a trailing Z. |
+| `open_count`, `save_count` | Number of opens and successful saves through this snapshot. Selecting an already open task does not reopen it. Cancelled or failed saves do not increment the count. |
+| `recent_saves` | Last 64 successful saves, oldest first. Each stores `opened_at`, `saved_at` and `status` (`draft` or `complete`). Older saves still contribute to totals. |
+| `idle_timeout_ms` | 60000. A foreground action starts or renews a 60-second interval. Leaving the foreground ends it immediately. |
+| `net_changed_voxels` | Symmetric difference between each opening and current instance mask, summed over instances in the latest session. |
+
+### Counters in totals and session
+
+`totals` covers all tracked sessions. `session` begins at task creation or import. Saving again does not reset the session. Time between closing and reopening is excluded. CSV uses unprefixed totals and `session_` columns.
+
+| Counter | Meaning |
+| --- | --- |
+| `elapsed_ms` | Elapsed monotonic time while open, including background and idle time. On Windows the clock normally excludes standby and hibernation. |
+| `window_active_ms` | Time with the task selected, the workbench open and the Slicer main window in front. Switching tasks, leaving the module or opening the DICOM browser pauses this clock. |
+| `active_ms` | Estimated active time within foreground intervals. Excludes time before the first action, after 60 idle seconds and while focus is lost. Quiet reading can be underestimated. |
+| `total_steps` | Recognized edits and interactions, including tool and tab selection, navigation, windowing and view clicks or drags. A stroke or drag counts once. Consecutive wheel events in a view merge within 250 ms. Automatic refresh, loading, saving and pointer hover add no steps. |
+| `effective_steps` | Changes to labels, properties, boxes, points, paths, instances or masks, including successful undo and redo. Changes to the display and unchanged edits are excluded. |
+| `undo_steps`, `redo_steps` | Subsets of effective steps recorded through workbench history commands. |
+| `added_voxels`, `removed_voxels` | Foreground additions and removals per instance at each committed change. Deleting an instance removes its foreground. |
+| `changed_voxels` | Cumulative sum of additions and removals. Repeated edits count each time. Overlapping instances are independent. |
+
+Adding 100 voxels, erasing 20 and undoing the erasure yields 120 added, 20 removed, 140 cumulative changes and 100 net changes. Reloading and saving without edits starts a session with zero changes but preserves the 140 cumulative changes.
+
+Only local counts are saved. The summary omits identities, raw input events, pointer paths and image paths. There is no upload. File names, timestamps and annotations may still be sensitive. Edits made in other modules may be reconciled as a single change. The counters are estimates for workflow analysis, not quality scores or tamper-proof audit logs.
+
+The exporter reports `ok`, `no_activity`, `invalid_activity` or `invalid_bundle` in `result`. Unknown counts stay blank. To verify annotation content and masks use `tools/read_annotation.py` separately.
+
 <a id="fixtures"></a>
 ## Expected reader results
 

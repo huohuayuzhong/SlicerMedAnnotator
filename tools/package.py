@@ -20,13 +20,15 @@ def distribution_files():
     files = [
         ".github/ISSUE_TEMPLATE/bug_report.yml",
         ".gitattributes", ".gitignore", "CMakeLists.txt", "CONTRIBUTING.md", "LICENSE.txt",
-        "README.md", "README.zh-CN.md", "Start-MedAnnotator.cmd", "docs/MedAnnotator-Guide.docx",
+        "README.md", "README.zh-CN.md", "Start-MedAnnotator.cmd", "Add-to-Slicer.cmd",
+        "tools/launcher.zh-CN.json", "docs/MedAnnotator-Guide.docx",
         "MedAnnotator/CMakeLists.txt", "MedAnnotator/MedAnnotator.py",
         f"{RESOURCES}/Examples/MR.nrrd", f"{RESOURCES}/Help/guide.css", f"{RESOURCES}/Help/guide.js",
+        f"{RESOURCES}/Help/activity.html",
         f"{RESOURCES}/Icons/MedAnnotator.svg", f"{RESOURCES}/Icons/MedAnnotator.png",
     ]
     libraries = (
-        "__init__ bundle demo geometry guides i18n instances landmarks masks model mpr roi "
+        "__init__ activity activity_masks activity_ui bundle demo dr_batch dr_ui geometry guides i18n instances landmarks masks model mpr roi "
         "scene segment tasks template_editor views widgets workbench zh_CN"
     )
     files.extend(f"MedAnnotator/MedAnnotatorLib/{name}.py" for name in libraries.split())
@@ -39,9 +41,11 @@ def distribution_files():
         files.append(f"docs/{lang}/testing.md")
         for key in ("axes", "box", "drbox", "editor", "mask", "mr", "points"):
             files.append(f"{RESOURCES}/Help/{lang}/{key}.png")
-    tools = "__init__ build_docs capture_guides make_examples package parse_examples read_annotation start verify_install"
+    tools = "__init__ export_activity build_docs capture_guides make_examples package parse_examples read_annotation start verify_install"
     files.extend(f"tools/{name}.py" for name in tools.split())
-    tests = "check_installed install_extension run_slicer slicer_images slicer_persistence slicer_scene slicer_ui test_core test_public"
+    tests = ("dr_compressed make_dr_compressed native_feedback native_regression slicer_batch slicer_interaction test_dr_batch "
+             "slicer_activity test_activity check_installed install_extension run_slicer slicer_images slicer_persistence slicer_scene "
+             "slicer_ui slicer_registration test_core test_public test_windows_launcher")
     files.extend(f"tests/{name}.py" for name in tests.split())
     files.append("tests/Run-SlicerTests.ps1")
     if len(files) != len(set(files)):

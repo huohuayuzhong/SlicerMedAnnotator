@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>操作统计 · MedAnnotator</title>
+<style>
+:root{color-scheme:light;--ink:#142e41;--muted:#526a77;--paper:#fff;--bg:#f2f6f8;--line:#dce5ea;--accent:#006b65;--wash:#e6f5f1;--amber:#905008}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+button,input{font:inherit}button,summary,label{cursor:pointer}
+button{color:var(--ink);border:1px solid var(--line);border-radius:7px;min-height:38px;background:white;padding:6px 14px;font-weight:600;white-space:nowrap}
+button:hover:not(:disabled){background:#ebf2f4;border-color:#8aaab1}
+button.main{color:white;background:var(--accent);border-color:var(--accent)}
+button.main:hover:not(:disabled){background:#00534e;border-color:#00534e}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #55b6d3;outline-offset:3px}
+[hidden]{display:none!important}
+header{background:var(--paper);border-bottom:1px solid var(--line)}
+main,header>div{max-width:1460px;width:94%;margin:auto}
+header>div,.row,.identity,.actions,.tools,.group{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header>div,.row,.tools{justify-content:space-between}
+header>div{padding:13px 0}
+.identity{font-weight:700;font-size:18px;letter-spacing:-.4px}
+.identity svg{width:33px;height:33px}
+#lang{font-size:13px;min-height:31px;padding:3px 11px}
+.offline{font-size:13px;display:flex;align-items:center;gap:7px;color:var(--accent);font-weight:600}
+.offline:before{content:"";width:7px;height:7px;border-radius:50%;background:#138b7f}
+main{padding:28px 0 38px}h1,p{margin:0}h1{font-size:29px;letter-spacing:-.6px;line-height:1.3}
+.sub{color:var(--muted);font-size:14px;margin-top:6px}
+#drop{border:1.5px dashed #82aaa8;background:#fafdfe;padding:36px 18px 32px;text-align:center;margin:22px 0 20px;border-radius:12px}
+#drop svg{color:var(--accent);width:50px;height:46px;display:block;margin:auto auto 12px}
+#drop h2{font-size:19px;margin:0 0 5px}
+#drop button{margin-top:19px;min-width:156px}
+#drop.over,body.dragging .board{outline:3px solid #40a69a;background:var(--wash)}
+.results{margin-top:20px}
+.tools{padding:14px 0;font-size:14px}.tools label{display:flex;align-items:center;gap:6px}
+input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.switch{background:#e1e9ed;padding:3px;border-radius:8px;display:inline-flex}
+.switch button{background:none;border:none;min-height:31px;padding:4px 12px;font-size:14px;color:var(--muted)}
+.switch [aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 1px 4px #17334915}
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);background:var(--paper);border-radius:10px;border:1px solid var(--line);padding:20px 0}
+.metric{border-left:1px solid var(--line);padding:0 20px}
+.metric:first-child{border:none}.metric small{color:var(--muted);font-size:13px;display:block}
+.metric strong{display:block;font-size:25px;line-height:1.45;letter-spacing:-.7px;font-variant-numeric:tabular-nums}
+.metric:nth-child(3) strong{color:var(--accent)}
+#message{min-height:24px;font-size:14px;color:var(--muted);margin:12px 0 9px}
+#message.warn{color:var(--amber)}
+.board{border:1px solid var(--line);border-radius:10px;overflow:auto;background:var(--paper);max-height:56vh}
+table{border-spacing:0;width:100%;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);white-space:nowrap;padding:13px 11px}
+th{font-weight:600;color:var(--muted);background:#f7fafb;position:sticky;top:0;z-index:2}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:inherit;padding-left:17px}
+th:first-child{z-index:3;background:#f7fafb}
+td:first-child{z-index:1}
+tbody tr{background:var(--paper)}tbody tr:hover{background:#f5faf9}
+tr:last-child td{border-bottom:none}th:last-child,td:last-child{padding-right:16px}
+.file{max-width:255px;overflow:hidden;text-overflow:ellipsis;display:block}
+button.file{color:var(--accent);background:transparent;min-height:unset;border:none;padding:1px 0;text-align:left}
+button.file:hover:not(:disabled){background:none;text-decoration:underline}
+.badge{font-size:12px;font-weight:600;background:var(--wash);color:var(--accent);padding:4px 8px;border-radius:5px}
+.badge.draft{background:#eaf1fb;color:#325988}.badge.issue{background:#fff3dc;color:var(--amber)}
+.info{font-size:14px;margin:19px 0 0;border-radius:10px;border:1px solid var(--line);background:white;padding:14px 19px}
+summary{font-weight:600}details[open] summary{margin-bottom:10px}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px}
+.notes p{color:var(--muted);margin:3px 0}.notes b{color:var(--ink);margin-right:7px}
+dialog{border:1px solid var(--line);border-radius:13px;color:var(--ink);width:min(92%,720px);padding:20px 24px;max-height:88vh}
+dialog::backdrop{background:#11293966}
+dialog h2{margin:0;font-size:19px;overflow-wrap:anywhere;max-width:80%}dialog .board{max-height:34vh;margin:12px 0}
+dialog p{overflow-wrap:anywhere}dialog h3{font-size:15px;margin:17px 0 5px}
+#detailStats{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;font-size:14px;padding:14px 0}
+#detailStats>div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:4px}
+#detailStats span{color:var(--muted)}
+footer{font-size:13px;color:var(--muted);margin-top:18px}
+@media(max-width:900px){main{padding-top:20px}.metric{padding:0 12px}.metric strong{font-size:20px}.metrics{grid-template-columns:repeat(3,1fr);row-gap:15px}.metric:nth-child(4){border:none}.notes{grid-template-columns:1fr}.file{max-width:180px}}
+@media(max-width:600px){h1{font-size:24px}.row,.tools{align-items:flex-start;flex-direction:column}.group,.actions{gap:8px}.metrics{grid-template-columns:1fr 1fr}.metric:nth-child(odd){border:none}.metric:nth-child(4){border-left:1px solid var(--line)}.offline{display:none}.file{max-width:135px}button{padding:5px 10px}#detailStats{grid-template-columns:1fr}#drop h2{font-size:17px}dialog{padding:14px}}
+</style>
+</head>
+<body>
+<header><div>
+<div class="identity"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="9" fill="#006b65"/><path d="M9 15V9H15M21 9H27V15M27 21V27H21M15 27H9V21" stroke="#e5fff9" stroke-width="2" stroke-linecap="round"/><path d="M13 18H23M18 13V23" stroke="#8febd9" stroke-width="2.5"/></svg>MedAnnotator</div>
+<div class="group"><span class="offline" data-t="offline"></span><button id="lang" type="button">English</button></div>
+</div></header>
+<main>
+<div class="row">
+<div><h1 data-t="title"></h1><p class="sub" data-t="intro"></p></div>
+<div class="actions" id="actions" hidden>
+<button id="clear" data-t="clear"></button><button id="add" data-t="add"></button>
+<button id="export" class="main" data-t="export"></button>
+</div></div>
+<input type="file" multiple accept=".zip" id="files" hidden>
+<section id="drop">
+<svg fill="none" viewBox="0 0 54 50" aria-hidden="true"><path d="M4 17V9a3 3 0 0 1 3-3h13l6 6h21a3 3 0 0 1 3 3v4" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><rect x="3" y="18" width="48" height="27" rx="4" stroke="currentColor" stroke-width="2.3" fill="#e6f5f1"/><path d="M27 25v13m-6-6 6 6 6-6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<h2 data-t="drop"></h2><p class="sub" data-t="dropHint"></p>
+<button id="choose" class="main" data-t="choose"></button>
+</section>
+<div class="results" id="results" hidden>
+<div class="metrics" id="metrics"></div>
+<div class="tools">
+<div class="switch" role="group">
+<button id="total" aria-pressed="true" data-t="total"></button><button id="session" aria-pressed="false" data-t="session"></button>
+</div>
+<div class="group">
+<label><input id="latest" type="checkbox" checked><span data-t="latest"></span></label>
+<label><input id="filenames" type="checkbox" checked><span data-t="filenames"></span></label>
+</div></div>
+</div>
+<p id="message" role="status" aria-live="polite" hidden></p>
+<div id="board" class="board" hidden><table><thead id="head"></thead><tbody id="body"></tbody></table></div>
+<details class="info" open><summary data-t="guide"></summary>
+<div class="notes" id="notes"></div>
+</details>
+<footer data-t="footer"></footer>
+<noscript>请启用 JavaScript 后打开本地文件。 Enable JavaScript to read local files.</noscript>
+</main>
+<dialog id="detail">
+<div class="row"><h2 id="selected"></h2><button id="close" data-t="close"></button></div>
+<p class="sub" id="meta"></p><div id="detailStats"></div>
+<h3 data-t="history"></h3>
+<div class="board"><table><thead id="hhead"></thead><tbody id="hbody"></tbody></table></div>
+</dialog>
+<script>
+"use strict";
+const fields=["elapsed_ms","window_active_ms","active_ms","total_steps","effective_steps","undo_steps","redo_steps","added_voxels","removed_voxels","changed_voxels"];
+const basic=["task_id","first_opened_at","opened_at","saved_at","open_count","save_count","idle_timeout_ms","net_changed_voxels"];
+const columns=["file","result","status",...basic,...fields,...fields.map(x=>"session_"+x)];
+const visible=["file","status","opened_at","saved_at","elapsed_ms","window_active_ms","active_ms","total_steps","effective_steps","added_voxels","removed_voxels","changed_voxels","net_changed_voxels"];
+const translations={
+  offline:["离线处理 · 数据留在本机","Offline · Local files only"],
+  title:["标注操作统计","Annotation activity"],
+  intro:["按任务汇总标注耗时、操作步数和分割改动。","Review time, steps and voxel changes for each task."],
+  drop:["把 .medanno.zip 标注包拖到这里","Drop .medanno.zip bundles here"],
+  dropHint:["支持多选，无需解压。仅检查 ZIP 目录和操作统计，不读取标注正文与掩膜。","Select multiple bundles without extracting them. Only ZIP metadata and activity summaries are read."],
+  choose:["选择标注包","Select bundles"],clear:["清空列表","Clear list"],add:["添加文件","Add files"],export:["导出 CSV","Export CSV"],
+  total:["任务累计","Task totals"],session:["本次打开","Last session"],latest:["每个任务只看最新一份","Latest save per task"],
+  filenames:["CSV 包含文件名","Include file names in CSV"],guide:["统计口径和使用说明","How to read the report"],
+  footer:["表中时间按本机时区显示。CSV 同时导出累计和本次数据，时间戳为 UTC，时长单位为毫秒。文件名可能含有身份信息，请按需取消勾选。","Times on screen are local. CSV includes both totals and session data, with UTC timestamps and durations in milliseconds. File names may contain identifiers."],
+  selected:["份文件","files"],used:["有统计的","With activity"],tasks:["任务","Tasks"],files:["文件","Files"],dedup:["份较早或重复的记录已合并","earlier or duplicate saves hidden"],
+  no:["份无可用统计，未计入合计","without usable activity, excluded from totals"],read:["正在本机读取","Reading locally"],guideClick:["点击文件名查看详情和保存时间。","Select a file name for details and save times."],
+  warning:["多份保存来自同一任务，直接相加会重复计算。","Multiple saves share a task. Adding cumulative counts will double count work."],
+  close:["关闭","Close"],history:["最近的保存记录（最多 64 次）","Recent saves (up to 64)"],
+  file:["文件名","File"],status:["状态","Status"],opened_at:["本次打开","Opened"],saved_at:["保存","Saved"],first_opened_at:["首次打开","First opened"],
+  open_count:["打开次数","Opens"],save_count:["保存次数","Saves"],task_id:["任务 ID","Task ID"],
+  elapsed_ms:["打开时长","Open time"],window_active_ms:["窗口前台","Foreground"],active_ms:["操作时长","Active time"],
+  total_steps:["总步数","Total steps"],effective_steps:["有效步数","Effective steps"],steps:["有效步数 / 总步数","Effective / total steps"],
+  undo_steps:["撤销","Undo"],redo_steps:["重做","Redo"],added_voxels:["新增体素","Added"],removed_voxels:["擦除体素","Removed"],
+  changed_voxels:["改动体素","Voxel changes"],net_changed_voxels:["本次净变化","Session net change"],
+  draft:["草稿","Draft"],complete:["已完成","Complete"],no_activity:["无记录","No activity"],invalid_bundle:["无效标注包","Invalid bundle"],invalid_activity:["统计不可读","Invalid activity"],
+  h1:["时间","Time"],p1:["打开时长从建立任务或读入标注计至保存。前台时长只计当前影像的标注窗口。操作时长从前台发生操作后开始，连续 60 秒没有新操作就暂停，失焦时立即暂停。","Open time runs from task creation or import to save. Foreground time is for the selected task in the active workbench. Active time starts with input and pauses after 60 idle seconds or on focus loss."],
+  h2:["步数","Steps"],p2:["一次拖动或一笔画刷算一步。同一视图内间隔不超过 250 毫秒的连续滚轮合成一步。调窗、定位等计入总步数，实际改变标注的操作同时计入有效步数。","A drag or brush stroke is one step. Wheel events in the same view within 250 ms form a step. Navigation and windowing count toward total steps. Changes to annotations also count as effective steps."],
+  h3:["分割","Masks"],p3:["每个实例分别计算。改动体素是新增与擦除之和，撤销和重做也计入。本次净变化是保存时与本次打开时不同的体素数，补回原处后净变化为零。","Voxel changes count additions and removals per instance, including undo and redo. Session net change counts voxels that differ from the opening mask. Restoring the original yields zero net change."],
+  h4:["多次保存","Repeated saves"],p4:["默认按任务 ID 合并，保留最近保存的一份。多人从同一份草稿独立返工时，请取消合并并分别查看。旧包无统计，解压重打包或旧版另存可能丢失统计。","The latest save per task ID is shown by default. Disable this filter for independent work on copies of one draft. Legacy files lack data. Repacking or saving in an older version may discard activity."]
+};
+function valid(info) {
+  const n=v=>Number.isSafeInteger(v)&&v>=0;
+  const stamp=v=>typeof v==="string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v)
+    && Number.isFinite(Date.parse(v)) && new Date(v).toISOString()===v;
+  const record=(obj,keys)=>obj && typeof obj==="object" && !Array.isArray(obj) &&
+    Object.keys(obj).length===keys.length && keys.every(k=>Object.prototype.hasOwnProperty.call(obj,k));
+  const counts=x=>record(x,fields) && fields.every(k=>n(x[k])) &&
+    x.active_ms<=x.window_active_ms && x.window_active_ms<=x.elapsed_ms &&
+    x.undo_steps+x.redo_steps<=x.effective_steps && x.effective_steps<=x.total_steps &&
+    x.added_voxels+x.removed_voxels===x.changed_voxels;
+  if(!record(info,[...basic,"format","session","totals","recent_saves"]) ||
+    info.format!=="medannotator.activity/v1" || typeof info.task_id!=="string" || !/^[a-f0-9]{32}$/.test(info.task_id) ||
+    !stamp(info.first_opened_at)||!stamp(info.opened_at)||!stamp(info.saved_at)||
+    !n(info.open_count)||!info.open_count||!n(info.save_count)||!info.save_count||info.idle_timeout_ms!==60000||
+    !counts(info.session)||!counts(info.totals)||!fields.every(f=>info.session[f]<=info.totals[f])||
+    !n(info.net_changed_voxels)||info.net_changed_voxels>info.session.changed_voxels) return false;
+  const h=info.recent_saves;
+  if(!Array.isArray(h)||h.length!==Math.min(64,info.save_count)||!h.every(e=>
+    record(e,["opened_at","saved_at","status"]) && stamp(e.opened_at)&&stamp(e.saved_at)&&
+    ["draft","complete"].includes(e.status))) return false;
+  return h[h.length-1].opened_at===info.opened_at && h[h.length-1].saved_at===info.saved_at;
+}
+// Inspect EOCD and the small central directory only. Never inflate any entry.
+async function inspect(file) {
+  const result=(state,info=null)=>({name:file.name,result:state,info});
+  try{
+    const tail=new DataView(await file.slice(Math.max(0,file.size-65557)).arrayBuffer());
+    let end=tail.byteLength-22;
+    while(end>=0 && (tail.getUint32(end,true)!==0x06054b50 || end+22+tail.getUint16(end+20,true)!==tail.byteLength)) end--;
+    if(end<0||tail.getUint32(end+4,true)!==0) return result("invalid_bundle");
+    const entries=tail.getUint16(end+10,true),size=tail.getUint32(end+12,true),start=tail.getUint32(end+16,true);
+    if(!entries||entries!==tail.getUint16(end+8,true)||size>4194304||size<46||
+      start+size!==file.size-tail.byteLength+end) return result("invalid_bundle");
+    const dir=new DataView(await file.slice(start,start+size).arrayBuffer());
+    const decoder=new TextDecoder("utf-8",{fatal:true});
+    let i=0,found=0;
+    for(let j=0;j<entries;j++){
+      if(i+46>size||dir.getUint32(i,true)!==0x02014b50)return result("invalid_bundle");
+      const len=dir.getUint16(i+28,true);
+      const name=decoder.decode(new Uint8Array(dir.buffer,i+46,len));
+      if(name==="annotations.json")found++;
+      i+=46+len+dir.getUint16(i+30,true)+dir.getUint16(i+32,true);
+    }
+    if(i!==size||found!==1)return result("invalid_bundle");
+    if(tail.byteLength===end+22)return result("no_activity");
+    try{
+      const info=JSON.parse(decoder.decode(new Uint8Array(tail.buffer,end+22)));
+      return valid(info)?result("ok",info):result("invalid_activity");
+    }catch(_){return result("invalid_activity")}
+  }catch(_){return result("invalid_bundle")}
+}
+function latestRows(rows,latest){
+  if(!latest)return rows.slice();
+  const seen=new Map(),out=[];
+  for(const row of rows){
+    if(!row.info){out.push(row);continue}
+    const a=row.info,key=a.task_id;
+    if(!seen.has(key)){seen.set(key,out.length);out.push(row);continue}
+    const i=seen.get(key),b=out[i].info;
+    if(a.saved_at>b.saved_at||(a.saved_at===b.saved_at&&a.save_count>b.save_count))out[i]=row;
+  }
+  return out;
+}
+function flat(row){
+  const x=row.info,o={file:row.name,result:row.result};
+  if(x){
+    o.status=x.recent_saves[x.recent_saves.length-1].status;
+    for(const k of basic)o[k]=x[k];
+    for(const k of fields){o[k]=x.totals[k];o["session_"+k]=x.session[k]}
+  }
+  return o;
+}
+function csv(rows,filenames){
+  function cell(v){
+    let s=String(v??"").replace(/[\r\n\t]/g," ");
+    if(/^\s*[=+@-]/.test(s))s="'"+s;
+    return '"'+s.replace(/"/g,'""')+'"';
+  }
+  const keys=filenames?columns:columns.slice(1);
+  return "\uFEFF"+[keys.join(","),...rows.map(r=>{
+    const o=flat(r);
+    return keys.map(k=>cell(o[k])).join(",");
+  })].join("\r\n")+"\r\n";
+}
+const $=id=>document.getElementById(id);
+let en=location.hash==="#en" || (!location.hash && /activity\.html$/i.test(location.pathname) && !navigator.language.startsWith("zh"));
+let rows=[],displayed=[],scope="totals",busy=false;
+const t=k=>translations[k][en?1:0];
+const locale=()=>en?"en-US":"zh-CN";
+const number=v=>v.toLocaleString(locale());
+const duration=ms=>{
+  const s=Math.floor(ms/1000);
+  return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,"0")).join(":");
+};
+const time=v=>new Date(v).toLocaleString(locale(),{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+const format=(key,value)=>key.endsWith("_ms")?duration(value):key.endsWith("_at")?time(value):number(value);
+function node(tag,s,cls){
+  const elem=document.createElement(tag);
+  if(s!=null)elem.textContent=s;
+  if(cls)elem.className=cls;
+  return elem;
+}
+function head(el,names){
+  const tr=node("tr");
+  for(const k of names)tr.append(node("th",t(k)));
+  el.replaceChildren(tr);
+}
+function showDetail(row){
+  const x=row.info;
+  $("selected").textContent=row.name;
+  $("meta").textContent=t("task_id")+"  "+x.task_id+"  ·  "+t("first_opened_at")+"  "+time(x.first_opened_at);
+  $("detailStats").replaceChildren();
+  for(const k of ["open_count","save_count",...fields,"net_changed_voxels"]){
+    const pair=node("div");
+    pair.append(node("span",t(k)),node("b",format(k,x[scope][k]??x[k])));
+    $("detailStats").append(pair);
+  }
+  head($("hhead"),["opened_at","saved_at","status"]);
+  $("hbody").replaceChildren();
+  for(const item of x.recent_saves.slice().reverse()){
+    const tr=node("tr");
+    tr.append(node("td",time(item.opened_at)),node("td",time(item.saved_at)),node("td",t(item.status)));
+    $("hbody").append(tr);
+  }
+  $("detail").showModal();
+}
+function render(){
+  const empty=rows.length===0;
+  $("drop").hidden=!empty;
+  for(const id of ["results","board","message","actions"])$(id).hidden=empty;
+  $("total").setAttribute("aria-pressed",scope==="totals");
+  $("session").setAttribute("aria-pressed",scope==="session");
+  displayed=latestRows(rows,$("latest").checked);
+  if(empty){$("body").replaceChildren();$("metrics").replaceChildren();return}
+  const ok=displayed.filter(r=>r.info);
+  const sum=k=>ok.reduce((acc,r)=>acc+r.info[scope][k],0);
+  const tasks=new Set(ok.map(r=>r.info.task_id)).size;
+  const missing=displayed.length-ok.length, merged=rows.length-displayed.length;
+  const flags=[rows.length+" "+t("selected")];
+  if(merged)flags.push(merged+" "+t("dedup"));
+  if(missing)flags.push(missing+" "+t("no"));
+  const duplicate=tasks<ok.length;
+  if(duplicate)flags.push(t("warning"));
+  if(ok.length)flags.push(t("guideClick"));
+  $("message").textContent=flags.join("  ·  ");
+  $("message").className=missing||duplicate?"warn":"";
+  $("metrics").replaceChildren();
+  const values=[[en?t($("latest").checked?"tasks":"files")+" with activity":t("used")+t($("latest").checked?"tasks":"files"),number(ok.length)],
+    [t("window_active_ms"),duration(sum("window_active_ms"))],[t("active_ms"),duration(sum("active_ms"))],
+    [t("steps"),number(sum("effective_steps"))+" / "+number(sum("total_steps"))],[t("changed_voxels"),number(sum("changed_voxels"))]];
+  for(const [label,value] of values){
+    const m=node("div",null,"metric");
+    m.append(node("small",label),node("strong",ok.length||!$("metrics").children.length?value:"—"));
+    $("metrics").append(m);
+  }
+  head($("head"),visible);
+  const frag=document.createDocumentFragment();
+  for(const row of displayed){
+    const tr=node("tr"),x=row.info;
+    const first=node("td"),file=node(x?"button":"span",row.name,"file");
+    file.title=row.name;
+    if(x)file.onclick=()=>showDetail(row);
+    first.append(file);
+    const status=x?x.recent_saves[x.recent_saves.length-1].status:row.result;
+    const state=node("td");
+    state.append(node("span",t(status),"badge "+(x?status:"issue")));
+    tr.append(first,state);
+    for(const k of visible.slice(2)){
+      const value=x?(x[scope][k]??x[k]):null;
+      const td=node("td",value==null?"—":format(k,value));
+      if(k.endsWith("_ms")&&value!=null)td.title=number(value)+" ms";
+      if(k.endsWith("_at")&&value)td.title=value;
+      tr.append(td);
+    }
+    frag.append(tr);
+  }
+  $("body").replaceChildren(frag);
+}
+function translate(){
+  document.documentElement.lang=en?"en":"zh-CN";
+  document.title=t("title")+" · MedAnnotator";
+  $("lang").textContent=en?"简体中文":"English";
+  for(const el of document.querySelectorAll("[data-t]"))el.textContent=t(el.dataset.t);
+  $("notes").replaceChildren();
+  for(let i=1;i<=4;i++){
+    const p=node("p");
+    p.append(node("b",t("h"+i)),document.createTextNode(t("p"+i)));
+    $("notes").append(p);
+  }
+  render();
+}
+async function loadFiles(list){
+  const files=Array.from(list??[]);
+  if(busy||!files.length)return;
+  busy=true;
+  for(const id of ["choose","add","clear","export","latest","lang","total","session"])$(id).disabled=true;
+  try{
+    $("message").hidden=false;
+    for(let i=0;i<files.length;i++){
+      $("message").textContent=t("read")+"  "+(i+1)+" / "+files.length;
+      rows.push(await inspect(files[i]));
+    }
+  }finally{
+    $("files").value="";
+    busy=false;
+    for(const id of ["choose","add","clear","export","latest","lang","total","session"])$(id).disabled=false;
+    render();
+  }
+}
+$("choose").onclick=$("add").onclick=()=>$("files").click();
+$("files").onchange=e=>loadFiles(e.target.files);
+document.ondragover=e=>{e.preventDefault();document.body.classList.add("dragging");$("drop").classList.add("over")};
+function clearDrag(){document.body.classList.remove("dragging");$("drop").classList.remove("over")}
+document.ondragleave=e=>{if(!e.relatedTarget)clearDrag()};
+document.ondrop=e=>{e.preventDefault();clearDrag();loadFiles(e.dataTransfer.files)};
+$("latest").onchange=render;
+$("total").onclick=()=>{scope="totals";render()};
+$("session").onclick=()=>{scope="session";render()};
+$("lang").onclick=()=>{en=!en;translate()};
+$("clear").onclick=()=>{rows=[];render()};
+$("close").onclick=()=>$("detail").close();
+$("detail").onclose=()=>{if(!$("detail").open)for(const id of ["selected","meta","detailStats","hbody"])$(id).replaceChildren()};
+$("export").onclick=()=>{
+  const content=csv(displayed,$("filenames").checked);
+  const url=URL.createObjectURL(new Blob([content],{type:"text/csv;charset=utf-8"}));
+  const a=node("a");
+  a.download="MedAnnotator-activity-"+new Date().toISOString().slice(0,10)+".csv";
+  a.href=url;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+};
+translate();
+</script>
+</body>
+</html>

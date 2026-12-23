@@ -16,12 +16,27 @@ MedAnnotator works on one scalar grayscale image at a time. Choose the [task wal
 
 Use orthogonal grids. A transformed volume may require **Create copy**. Save the result with **Template → Save corrected image…** so you can reopen that grid later. Source files stay separate. Use scalar data for RGB images and choose one volume for multi-frame sequences. An ordinary oblique acquisition can have an orthogonal voxel grid. To draw a box use a slice aligned with that grid.
 
+The image list assigns a number to each loaded volume in the current scene. Use the number, name and hover details to tell similar names apart. **Not opened** means you have not started a task on that volume in this scene. **Opened**, **Unsaved**, **Draft saved** and **Complete** describe the current task. Where applicable, the row shows landmark progress or an instance count. Use the batch worklist for progress across restarts.
+
+<a id="batch"></a>
+## Review a batch of radiographs
+
+1. Choose **Batch** and a DX or general template. Use **Import…** for a custom JSON template. The built-in **DR · Radiograph** template accepts the class IDs `lesion`, `anatomy` and `other`.
+2. Select a ZIP or folder. Put `A.dcm` and `A.seg.nrrd` in the same folder. For separate groups use `A_objects.seg.nrrd` and `A_extra.seg.nrrd`. Each image needs a unique case ID across the batch. To ignore all sidecars, clear **Load matching .seg.nrrd masks when present**.
+3. Choose a separate results folder and click **Review list**. Check IDs and errors. If a batch includes masks, a missing pair is flagged for review. **To review** indicates a match by name. Opening the case checks the pixels, geometry and class IDs. Verify the orientation and contours before editing. See the [input requirements](format.md#batch-input).
+4. Double-click a row to open one case. **Save draft** keeps work in progress. **Review → Export** records a completed result. Use **Next pending** to skip completed or invalid rows. Search the list by ID or filter by progress. **Export list** saves a local CSV that may contain identifying filenames.
+5. To resume, use the same template, input and results folder. A saved `A_dx.medanno.zip` takes priority over the input masks. If the saved file or template has changed, reopen the list and resolve the mismatch before editing. Older revisions go into a sibling folder with the suffix `_history`. Keep it as private as the results.
+
 <a id="display"></a>
 ## Display and window presets
 
 Choose a template preset such as **Lung**, **Mediastinum**, **Abdomen**, **Liver**, **Bone** or **Brain**. The available list follows the template. Use **More** when it appears. **Auto** restores automatic windowing.
 
 In **W/L**, change width and level for a live preview. **Cancel** restores the prior display. **Apply and remember** sets one custom pair for this run of Slicer. **Custom** recalls it on other images. **Use last** copies it back into the dialog for adjustment. To share a durable preset add it to a template. Display changes leave image values intact.
+
+When placing a landmark, click to mark it or drag with the left button to adjust window and level. The Slicer **Window/level** toolbar action pauses annotation. Click **Return to annotation** or select **View** to resume. When drawing boxes or painting, dragging belongs to the active drawing tool.
+
+For a single frame, click **Invert** to reverse the grayscale display. Click again or switch images to restore the original polarity. Inverting preserves the window, source pixels and annotations.
 
 **Fit** refits the view, **Single** uses one slice and **Quad** shows three slice views plus 3D. Scroll to change slices. Check a radiograph’s pixel spacing before interpreting physical dimensions.
 
@@ -51,6 +66,8 @@ Drag inside to translate, drag an edge or corner to resize. **Edit box** accepts
 ## Instance masks
 
 Choose the instance on **Mask**. Masks can overlap. Start with **New**, a selected box or a previous mask. **Box threshold** replaces this instance’s whole mask with voxels in its box between the chosen limits. **Apply now** can keep the largest connected region. **Pick seed** keeps the matching region containing the clicked voxel.
+
+Use **Show masks** to isolate a class or the selected mask when available. Changing the filter stops the current tool. It preserves saved masks.
 
 | Tools | How to use them |
 | --- | --- |
@@ -92,6 +109,8 @@ Fields with more than eight checkbox options open in a separate picker. Confirm 
 **Save draft** accepts incomplete work after any missing-point warning. **Review** checks required image and instance fields, required points and spatial data. Use **Place missing** or **Go to item** to continue. Each completed instance needs a box, a nonempty mask or at least one point. **Export** writes a complete bundle after review. These checks cannot verify annotation accuracy.
 
 To resume, open the matching image first, then **Load**. A different grid or pixel fingerprint is rejected. Check that you chose the same series and any corrected copy. Loading can replace the current task. Save before loading, clearing a scene or closing Slicer. Changes in memory are not an automatic backup.
+
+Drafts and final exports include local activity summaries. In **Help → Activity**, drop original bundles to review opening and save times, foreground and active duration, steps, effective changes and voxel edits or export CSV. See [activity definitions](format.md#activity).
 
 <a id="keys"></a>
 ## Keyboard shortcuts

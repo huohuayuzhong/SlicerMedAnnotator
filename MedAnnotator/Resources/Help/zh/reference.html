@@ -16,7 +16,7 @@
 <div class="layout"><aside>
 <div class="tools" hidden><input type="search" id="filter" placeholder="筛选本页章节" aria-label="筛选本页章节">
 <button type="button" id="print">打印</button></div>
-<nav id="contents"><a href="#workbench">影像、任务与语言</a><a href="#display">调窗和布局</a><a href="#classify">全图分类与实例管理</a><a href="#boxes">画框与调框</a><a href="#masks">实例分割</a><a href="#landmarks">关键点和骨架线</a><a href="#templates">配置与共享模板</a><a href="#review">保存、质检与续标</a><a href="#keys">快捷键</a></nav>
+<nav id="contents"><a href="#workbench">影像、任务与语言</a><a href="#batch">批量复核平片</a><a href="#display">调窗和布局</a><a href="#classify">全图分类与实例管理</a><a href="#boxes">画框与调框</a><a href="#masks">实例分割</a><a href="#landmarks">关键点和骨架线</a><a href="#templates">配置与共享模板</a><a href="#review">保存、质检与续标</a><a href="#keys">快捷键</a></nav>
 <p id="empty" hidden role="status">没有匹配的章节</p>
 </aside>
 <main><h1>完整功能列表</h1>
@@ -57,9 +57,20 @@
 </tbody>
 </table>
 <p>请使用体素轴互相垂直的影像。影像带空间变换时可能需要 <strong>创建标注副本</strong>。用 <strong>模板 → 另存校正影像副本…</strong> 单独保留副本，以便下次在相同网格续标。源文件另行保留。彩色图先准备单通道版本，多帧数据先选定要标注的影像。采集方向可倾斜，画框时切面要与体素网格对齐。</p>
+<p>普通影像列表按当前场景给影像编号。同名时可结合编号、文件名和悬停提示核对。“未打开”表示尚未在当前场景进入这份影像的标注任务。其余状态包括“已打开”“未保存”“已存草稿”和“已完成”。有关键点或实例时还会显示进度或数量。跨次续标请用批量清单。</p>
+</section><section id="batch"><h2>批量复核平片</h2>
+<ol>
+<li>点 <strong>批量</strong>，选择 DX 或通用模板，也可导入自定义 JSON 模板。内置的 <strong>DR · 平片通用</strong> 可用类别 ID <code>lesion</code>、<code>anatomy</code>、<code>other</code>。</li>
+<li>选 ZIP 或文件夹。将 <code>A.dcm</code> 与 <code>A.seg.nrrd</code> 放在同一目录。多份分割可分别命名为 <code>A_objects.seg.nrrd</code>、<code>A_extra.seg.nrrd</code>。整批影像的病例编号须唯一。只读原片时取消勾选 <strong>加载同目录中配对的 .seg.nrrd 预标注</strong>。</li>
+<li>选独立的结果目录，点 <strong>核对清单</strong>。检查编号和异常。含分割的批次会提示缺少配对的病例。“待复核”表示文件名已匹配，打开时才校验像素、空间信息和类别。编辑前请核对方向与轮廓。<a href="format.html#batch-input">查看输入要求</a></li>
+<li>双击一行打开病例。中途点 <strong>存草稿</strong>，完成后点 <strong>质检 → 完成导出</strong>。点 <strong>下一待标</strong> 跳过完成项和异常项。清单可按编号搜索、按进度筛选。<strong>导出清单</strong> 生成的本地 CSV 可能含带身份信息的文件名，请妥善保管。</li>
+<li>续标时重选相同模板、输入和结果目录。已有的 <code>A_dx.medanno.zip</code> 优先于原始预标注。如果提示已存文件或模板有变化，请重新打开清单并核对。再次保存时，上一版会备份到结果目录旁以 <code>_history</code> 结尾的文件夹。备份和结果应同样保密。</li>
+</ol>
 </section><section id="display"><h2>调窗和布局</h2>
 <p>点 <strong>肺、纵隔、腹部、肝、骨、脑</strong> 等预设可一键调窗。预设由当前模板决定，看到 <strong>更多</strong> 时可展开其余窗口。点 <strong>自动窗</strong> 恢复自动调窗。</p>
 <p>点 <strong>调窗</strong> 输入窗宽、窗位，修改时可直接预览。点 <strong>取消</strong> 恢复之前的显示。点 <strong>应用并记住</strong> 后，本次运行期间可在其他影像上点 <strong>自定义窗</strong> 复用这一组数值。点 <strong>填入上次</strong> 可继续微调。要长期保留和分享一组窗宽窗位，可将它加入模板预设。调窗不会修改原像素。</p>
+<p>标关键点时，单击落点，按住左键拖动调窗。选择 Slicer 工具栏的 <strong>Window/level</strong> 会暂停标注。点 <strong>返回标注</strong> 或切回工具栏的 <strong>View</strong> 继续。画框或用画笔时，拖动由对应的绘制工具处理。</p>
+<p>在单帧影像上点 <strong>反色</strong> 切换黑白显示，再点或切换影像即可恢复。反色保留当前窗宽窗位、原始像素和标注。</p>
 <p><strong>适配</strong> 重新调整显示范围，<strong>单窗</strong> 显示一个切面，<strong>四窗</strong> 显示三个切面和三维视图。滚轮翻层。用平片上的尺寸或面积前，请核对像素间距。</p>
 </section><section id="classify"><h2>全图分类与实例管理</h2>
 <ul>
@@ -96,6 +107,7 @@
 </table>
 </section><section id="masks"><h2>实例分割</h2>
 <p>在 <strong>分割</strong> 页核对当前实例。不同实例的掩膜可以重叠。可用 <strong>新建</strong>、已有框或已有分割开始。<strong>框内阈值</strong> 会用当前框内符合上下限的体素替换该实例的整份掩膜。<strong>直接应用</strong> 可选择仅保留最大连通区域。<strong>点选种子</strong> 只保留与点击位置连通且符合阈值的区域。</p>
+<p>有多份分割时，可在 <strong>显示分割</strong> 中按类别或当前实例筛选。改变筛选会结束当前工具，已存掩膜保持不变。</p>
 <table>
 <thead>
 <tr>
@@ -152,6 +164,7 @@
 </section><section id="review"><h2>保存、质检与续标</h2>
 <p><strong>存草稿</strong> 允许缺项，点位未标齐时会提醒。<strong>质检</strong> 检查全图和实例的必填项、必标点及空间标注。按弹窗点 <strong>开始补标</strong> 或 <strong>定位缺项</strong>。每个已完成的实例至少要有一个框、一份非空掩膜或一个关键点。<strong>完成导出</strong> 通过质检后写入完成稿。质检无法判断标注内容是否准确。</p>
 <p>续标时先加载配对影像，再点 <strong>读标注</strong>。网格或像素指纹不同会被拒绝，请核对序列和校正副本。读入可能覆盖当前任务。切换标注、清空场景或退出前都请先保存。内存中的编辑没有自动备份。</p>
+<p>保存草稿或完成导出时，插件会在标注包中附带本地统计。进入 <strong>帮助 → 操作统计</strong>，拖入原始标注包，查看打开与保存时间、前台与操作时长、总步数、有效步数和分割改动，或导出 CSV。<a href="format.html#activity">查看统计口径</a>。</p>
 </section><section id="keys"><h2>快捷键</h2>
 <table>
 <thead>

@@ -1,6 +1,7 @@
 """Off-screen UI regression tests, only run by a dedicated Slicer --testing process."""
 from pathlib import Path
 import sys
+import time
 import tempfile
 import unittest
 import traceback
@@ -20,6 +21,20 @@ WORK = ROOT / ".work"
 def events(rounds=3):
     for _ in range(rounds):
         slicer.app.processEvents()
+
+
+def settle(ui):
+    until = time.monotonic() + 2.5
+    while time.monotonic() < until:
+        events(4)
+        if (
+            not ui.layout_timer.isActive()
+            and not ui.node_timer.isActive()
+            and not ui.tools.box_tags.timer.isActive()
+        ):
+            return
+        time.sleep(0.005)
+    raise AssertionError("UI timers did not settle")
 
 
 def grab_ui(ui, name):
@@ -1547,3 +1562,181 @@ class WorkbenchTests(unittest.TestCase):
                              s.current["box"]["min_ijk"][axis], 1)
         slicer.mrmlScene.Clear(0)
         events()
+
+    @unittest.skipUnless(slicer.util.mainWindow(), "Requires the application toolbar")
+    def test_26_resume_points_after_module_and_dicom(self):
+        from slicer_interaction import grid_template
+        import copy
+
+        u = self.ui
+        self.assertEqual(
+            Path(slicer.modules.medannotator.path).resolve(), ROOT / "MedAnnotator" / "MedAnnotator.py"
+        )
+
+        slicer.mrmlScene.Clear(0)
+        events()
+        u.open_demo(False)
+        events()
+        self.assertTrue(u.choose_template(grid_template()))
+        u.tabs.currentIndex = u.POINTS
+        settle(u)
+        s = u.session
+        u.sequence_button.click()
+        sl = Slice(s)
+        sl.click([136, 710, 0])
+        self.assertEqual(len(s.case["points"]), 1)
+        self.assertTrue(s.dirty)
+        bars = slicer.util.findChildren(slicer.util.mainWindow(), className="qSlicerMouseModeToolBar")
+        self.assertTrue(bars)
+        actions = {act.text: act for act in bars[0].actions()}
+        self.assertIn("Window/level", actions)
+        self.assertIn("View", actions)
+        self.note(
+            "Actual toolbar",
+            bars[0].objectName,
+            "templates",
+            len(u.templates),
+            "point placed",
+            len(s.case["points"]),
+        )
+        initial = len(u.tools.bindings)
+        self.assertTrue(initial)
+        for j in range(4):
+            old = copy.deepcopy(s.case["points"])
+            d = s.volume.GetDisplayNode()
+            original = d.GetColorNodeID()
+            win = (d.GetWindow(), d.GetLevel())
+            self.assertIn(original, (views.GREY, views.INVERTED_GREY))
+            u.multi_button.click()
+            self.assertTrue(u.multi_button.checked)
+            self.assertNotEqual(original, d.GetColorNodeID())
+            self.assertEqual(win, (d.GetWindow(), d.GetLevel()))
+            if j % 2 == 0:
+                slicer.util.selectModule("Welcome")
+                events()
+                self.assertFalse(u.entered)
+                self.assertFalse(u.tools.bindings)
+                slicer.util.selectModule("MedAnnotator")
+                settle(u)
+                self.assertTrue(u.entered)
+            else:
+                old_layout = u.lm.layout
+                u.open_dicom()
+                settle(u)
+                self.assertEqual(u.lm.layout, slicer.vtkMRMLLayoutNode.SlicerLayoutDicomBrowserView)
+                u.lm.setLayout(old_layout)
+                settle(u)
+                self.assertEqual(u.lm.layout, old_layout)
+            if j % 2 == 0:
+                self.assertFalse(u.multi_button.checked)
+            else:
+                self.assertTrue(u.multi_button.checked)
+                u.multi_button.click()
+            self.assertEqual(original, d.GetColorNodeID())
+            self.assertEqual(win, (d.GetWindow(), d.GetLevel()))
+            self.note("inversion check", j, "restored", original, "window stable", win)
+            self.assertIs(s, u.session)
+            self.assertTrue(s.dirty)
+            self.assertEqual(s.case["points"], old)
+            self.assertEqual(len(u.tools.bindings), initial)
+            self.assertEqual(u.tabs.currentIndex, u.POINTS)
+            self.assertEqual(
+                s.volume.GetID(), u.lm.sliceWidget("Red").mrmlSliceCompositeNode().GetBackgroundVolumeID()
+            )
+            u.sequence_button.click()
+            self.assertEqual(u.tools.mode, "point")
+            self.assertEqual(u.point_key, s.point_missing()[0]["id"])
+            key = u.point_key
+            sl = Slice(s)
+            d = s.volume.GetDisplayNode()
+            views.window_level(s.volume, 800, 120)
+            before = (d.GetWindow(), d.GetLevel())
+            actions["Window/level"].trigger()
+            events()
+            self.assertTrue(u.window_notice.visible)
+            u.multi_button.click()
+            self.assertTrue(u.tools.native_window())
+            self.assertTrue(u.multi_button.checked)
+            sl.drag([145, 420, 0], [178, 458, 0])
+            self.assertNotEqual(before, (d.GetWindow(), d.GetLevel()))
+            adjusted = (d.GetWindow(), d.GetLevel())
+            u.multi_button.click()
+            self.assertEqual(original, d.GetColorNodeID())
+            self.assertEqual(adjusted, (d.GetWindow(), d.GetLevel()))
+            self.assertTrue(u.tools.native_window())
+            self.assertEqual(s.case["points"], old)
+            self.assertEqual(u.point_key, key)
+            if j % 2:
+                actions["View"].trigger()
+            else:
+                u.window_notice.click()
+            events()
+            self.assertFalse(u.tools.native_window())
+            self.assertFalse(u.window_notice.visible)
+            sl.click([160 + j * 45, 530, 0])
+            self.assertIn(key, s.case["points"])
+            self.assertEqual(len(s.case["points"]), j + 2)
+            self.note(
+                "DICOM" if j % 2 else "Module",
+                "returned, correct point count",
+                len(s.case["points"]),
+                "event bindings",
+                len(u.tools.bindings),
+                "window/level drag OK",
+            )
+        self.assertEqual(15, len(s.point_missing()))
+        self.assertEqual(5, len(s.case["points"]))
+        slicer.mrmlScene.Clear(0)
+        events()
+
+    @unittest.skipUnless(slicer.util.mainWindow(), "Requires the module panel")
+    def test_27_batch_inversion_and_language_in_module(self):
+        from test_dr_batch import populate, dx
+        from MedAnnotatorLib import dr_batch
+
+        u = self.ui
+        slicer.mrmlScene.Clear(0)
+        events()
+        self.addCleanup(events)
+        self.addCleanup(slicer.mrmlScene.Clear, 0)
+        self.addCleanup(lambda: u.toggle_language() if i18n.language() == "en" else None)
+        with tempfile.TemporaryDirectory() as temp:
+            src, dst = Path(temp) / "source", Path(temp) / "results"
+            src.mkdir()
+            dst.mkdir()
+            populate(src, "A")
+            populate(src, "B", delta=11, PhotometricInterpretation="MONOCHROME1")
+            work = dr_batch.Worklist(src, dst, dx())
+            self.assertTrue(u.open_entry(work, 0))
+            settle(u)
+            s = u.session
+            self.assertIn("待复核", u.vol_pick.currentText)
+            self.assertEqual(s.volume.GetDisplayNode().GetColorNodeID(), views.GREY)
+            u.multi_button.click()
+            for status, action in [("To review", "Invert"), ("待复核", "反色")]:
+                u.toggle_language()
+                settle(u)
+                self.assertIs(s, u.session)
+                self.assertIn(status, u.vol_pick.currentText)
+                self.assertIn("A", u.vol_pick.currentText)
+                self.assertTrue(u.multi_button.checked)
+                self.assertTrue(u.batch_bar.visible)
+                self.assertEqual(u.multi_button.text, action)
+                self.assertEqual(s.volume.GetDisplayNode().GetColorNodeID(), views.INVERTED_GREY)
+                self.assertFalse(s.dirty)
+            s.set_value(None, "finding", "positive")
+            u.refresh_status()
+            self.assertIn("未保存", u.vol_pick.currentText)
+            self.assertTrue(u.write_result(False))
+            settle(u)
+            self.assertIn("已存草稿", u.vol_pick.currentText)
+            self.assertTrue(u.open_entry(work, 1))
+            settle(u)
+            self.assertFalse(u.multi_button.checked)
+            self.assertIn("B", u.vol_pick.currentText)
+            self.assertEqual(u.session.volume.GetDisplayNode().GetColorNodeID(), views.INVERTED_GREY)
+            self.assertTrue(u.open_entry(dr_batch.Worklist(src, dst, dx()), 0))
+            settle(u)
+            self.assertIn("已存草稿", u.vol_pick.currentText)
+            self.assertEqual(u.session.volume.GetDisplayNode().GetColorNodeID(), views.GREY)
+            self.assertEqual(u.session.case["image_values"]["finding"], "positive")

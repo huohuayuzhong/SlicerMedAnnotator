@@ -22,6 +22,7 @@
 <main><h1>Six annotation tasks</h1>
 <p><strong>First run</strong> · Open <strong>MedAnnotator → Practice</strong>. Choose a numbered exercise. <strong>Start task</strong> creates a working copy, <strong>View example</strong> opens a completed result, and <strong>Steps</strong> opens the corresponding section here. The images are synthetic. Values in the exercises illustrate the controls and carry no clinical meaning.</p>
 <p>Keep the original image with its <strong>.medanno.zip</strong>. Use <strong>Save draft</strong> at any time. <strong>Review</strong> lists missing items. Use <strong>Go to item</strong> for missing fields or <strong>Place missing</strong> for points. Choose <strong>Export</strong> once the review passes. Save before you clear the scene or close Slicer.</p>
+<p>For multiple single-frame radiographs, use <a href="reference.html#batch">Batch</a> to match images and optional masks, then reopen the same results folder to resume.</p>
 <section id="mr"><h2>01 · Classify a whole MR series</h2>
 <ol>
 <li>Start <strong>MR image classification</strong>. The <strong>Image</strong> tab opens with the MR template. The fields describe this loaded volume as a whole.</li>
@@ -46,6 +47,7 @@
 <li>On <strong>Image</strong>, select <strong>Target present</strong> and <strong>Limbs</strong>. On <strong>Instances</strong>, choose <strong>Anatomy → 2D box</strong>.</li>
 <li>Drag around a circular knee marker. Adjust with a corner handle or <strong>Edit box</strong>. Add <strong>Side</strong> if appropriate. Click <strong>Review → Export</strong>.</li>
 </ol>
+<p>Click <strong>Invert</strong> to try the reversed grayscale shown below. Click again to restore it. When marking landmarks, click to place a point or drag to adjust the window. After using Slicer’s toolbar, click <strong>Return to annotation</strong> to resume.</p>
 <p><strong>Check</strong> · The box spans a single frame. Its exclusive K bounds in the file are 0 and 1. <a href="../../Examples/DRBox.medanno.zip">Example bundle</a></p>
 <p><img src="drbox.png" alt="One 2D box on the single-frame phantom" /></p>
 </section><section id="mask"><h2>04 · Segment a CT target inside its box</h2>
@@ -78,6 +80,7 @@
 </section><section id="own"><h2>Move to your own images</h2>
 <p>Save your practice first. Select <strong>Open</strong> for a local grayscale file, or <strong>DICOM</strong> to import and load a series. Check the active image and template. Use <strong>Template → Edit template…</strong> to change fields and <strong>Save JSON</strong> to share a reusable definition. When resuming, open the same image before <strong>Load</strong>. If Slicer created a corrected copy, save that image separately and reopen the copy.</p>
 <p>See the <a href="reference.html">feature reference</a> for shortcuts and the <a href="format.html">bundle format</a> for parsers.</p>
+<p>Drafts and final exports include local activity summaries. In <strong>Help → Activity</strong>, drop original bundles to review opening and save times, foreground and active duration, steps, effective changes and voxel edits or export CSV. See <a href="format.html#activity">activity definitions</a>.</p>
 </section>
 <footer><a href="#top">Back to top</a><span>huangyechong@sensecare.com</span></footer>
 </main></div></body></html>

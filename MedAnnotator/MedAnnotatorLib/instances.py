@@ -1,6 +1,7 @@
 """Instance list, properties, and voxel-precise ROI editing."""
 import qt
 
+from .activity_ui import command
 from . import model, masks, views
 from .model import require
 from .widgets import (DANGER, Fields, actions, blocked, button, combo, confirm, dialog,
@@ -94,6 +95,7 @@ class InstancePanel:
     def depth_mm(self):
         return self.depth.value
 
+    @command
     def draw(self, three, existing=False):
         self.require_session()
         s = self.session
@@ -130,11 +132,17 @@ class InstancePanel:
     def attach_box(self):
         self.draw(self.session.geometry.size[2] != 1, existing=True)
 
+    @command
     def edit_mask(self):
         self.require_session()
         self.session.writable(self.session.selected)
+        if not self.session.show_layer(self.session.selected):
+            self.session.layer_mode = "selected"
+            self.session.refresh_visibility()
+            self.refresh_seg()
         self.tabs.currentIndex = self.MASKS
 
+    @command
     def new_mask(self):
         self.require_session()
         self.tools.cancel()
@@ -225,6 +233,7 @@ class InstancePanel:
                 self.tools.cancel()
                 s.select(s.items[idx]["id"])
 
+    @command
     def next_instance(self, direction):
         s = self.session
         if not s or not s.items:
@@ -235,6 +244,7 @@ class InstancePanel:
         s.select(s.items[(i+direction) % len(s.items)]["id"])
         self.locate()
 
+    @command
     def toggle_hidden(self):
         s = self.session
         self.tools.cancel()
@@ -243,6 +253,7 @@ class InstancePanel:
         self.refresh_instances()
         self.refresh_seg()
 
+    @command
     def toggle_lock(self):
         s = self.session
         self.tools.cancel()
@@ -251,6 +262,7 @@ class InstancePanel:
         self.refresh_instances()
         self.refresh_seg()
 
+    @command
     def locate(self):
         s = self.session
         obj = s.current
@@ -269,6 +281,7 @@ class InstancePanel:
             point = [a+(n-1)/2 for a, n in zip(crop[0], crop[1].shape[::-1])]
         views.jump(s.geometry, point, centered=bool(obj["box"]))
 
+    @command
     def delete_selected(self):
         s = self.session
         if not s.current:
@@ -298,6 +311,7 @@ class InstancePanel:
             return
         s.set_class(s.selected, cid)
 
+    @command
     def adjust_box(self):
         s, sid = self.session, self.session.selected
         b = s.current["box"]

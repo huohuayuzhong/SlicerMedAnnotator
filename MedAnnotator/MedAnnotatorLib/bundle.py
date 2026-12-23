@@ -15,6 +15,7 @@ import tempfile
 import zipfile
 import numpy as np
 
+from .activity import encode_comment, read_comment
 from .geometry import Geometry, tight_crop
 from .model import (MAX_DOCUMENT_BYTES, MAX_INSTANCES, check_source, decode, encode,
                     require, review, validate_mask, validate_template)
@@ -28,7 +29,7 @@ SUFFIX = ".medanno.zip"
 
 
 @contextmanager
-def atomic_target(path):
+def atomic_target(path, *, before_replace=None):
     dest = Path(path)
     fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".medanno-", suffix=".tmp")
     try:
@@ -36,6 +37,8 @@ def atomic_target(path):
             yield stream
             stream.flush()
             os.fsync(stream.fileno())
+        if before_replace:
+            before_replace()
         os.replace(tmp, dest)
     finally:
         if os.path.exists(tmp):
@@ -76,7 +79,7 @@ def describe_mask(start, data):
             "voxel_count": int(np.count_nonzero(data)), "sha256": hashlib.sha256(data).hexdigest()}
 
 
-def write_bundle(path, case, get_mask, complete=False):
+def write_bundle(path, case, get_mask, complete=False, *, activity=None, before_replace=None):
     """get_mask(id) returns (start_ijk, data_kji) or None. Peak I/O is one mask."""
     require(str(path).lower().endswith(SUFFIX), tr("Save as a {0} file", SUFFIX))
     doc = copy.deepcopy(case)
@@ -87,7 +90,7 @@ def write_bundle(path, case, get_mask, complete=False):
     image = doc["image"]
     geom = Geometry(image["size_ijk"], image["ijk_to_ras"])
     total = 0
-    with atomic_target(path) as out, zipfile.ZipFile(out, "w", allowZip64=True) as z:
+    with atomic_target(path, before_replace=before_replace) as out, zipfile.ZipFile(out, "w", allowZip64=True) as z:
         for obj in doc["instances"]:
             crop = get_mask(obj["id"])
             if crop is None:
@@ -113,6 +116,9 @@ def write_bundle(path, case, get_mask, complete=False):
         payload = (encode(doc, True) + "\n").encode("utf-8")
         require(len(payload) <= MAX_DOCUMENT_BYTES, tr("Annotation data exceeds 16 MiB. Split the task."))
         z.writestr(MANIFEST, payload, compress_type=zipfile.ZIP_DEFLATED)
+        # Older strict readers reject extra members and extra keys in annotations.json.
+        if activity is not None:
+            z.comment = encode_comment(activity)
     return doc
 
 
@@ -126,6 +132,7 @@ class Bundle:
         self.zip = zipfile.ZipFile(self.path, "r")
         try:
             self._inspect()
+            self.activity = read_comment(self.zip.comment)
         except Exception:
             self.zip.close()
             raise

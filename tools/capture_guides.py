@@ -63,6 +63,9 @@ def capture():
                     ui.refresh_points(session.selected)
             if key in ("DR", "DRBox"):
                 ui.single_view()
+                if key == "DRBox":
+                    ui.multi_button.click()
+                    assert ui.multi_button.checked
             elif key == "CT":
                 ui.tabs.currentIndex = ui.MASKS
                 ui.surface_button.click()

@@ -53,7 +53,7 @@ def describe(reader):
             "size_ijk": doc["image"]["size_ijk"], "instances": len(doc["instances"]),
             "masks": sum(obj["mask"] is not None for obj in doc["instances"]),
             "keypoints": len(doc["points"]) + sum(len(o["points"]) for o in doc["instances"]),
-            "polylines": len(doc["curves"]), "issues": len(reader.issues)}
+            "polylines": len(doc["curves"]), "issues": len(reader.issues), "activity": reader.activity}
 
 
 def main():

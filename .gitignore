@@ -29,4 +29,6 @@ build/
 .DS_Store
 Thumbs.db
 MedAnnotator-check.txt
+register-result.txt
+reopen-result.txt
 ctkDICOM*.sql*
